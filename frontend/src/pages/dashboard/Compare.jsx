@@ -17,7 +17,7 @@ const T = ({ head, rows, testId }) => (
     </table>
   </div>
 );
-const params = (p) => Object.entries(p.algorithm_params || {}).filter(([, v]) => v != null).map(([k, v]) => `${k}=${v}`).concat(p.contamination ? [`share=${p.contamination}`] : []).join(", ") || "defaults";
+const params = (p) => Object.entries(p).filter(([k, v]) => v != null && typeof v !== "object" && k !== "contamination").map(([k, v]) => `${k}=${v}`).concat(p.contamination ? [`share=${p.contamination}`] : []).join(", ") || "defaults";
 const stab = (s) => (s ? `${s.score} (${s.interpretation.split(" –")[0]})` : "—");
 
 function Body({ id }) {

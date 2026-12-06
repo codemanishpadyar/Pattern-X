@@ -45,7 +45,7 @@ async def compare(dataset_id: str, user: dict = Depends(current_user)):
     for (kind, key), r in latest.items():
         s = r["summary"]
         base = {"run_id": r["id"], "algorithm_key": key, "algorithm": r["algorithm"], "completed_at": r["completed_at"],
-                "parameters": {k: v for k, v in {**r["parameters"], **(s.get("parameters_used") or {})}.items() if k != "features" and v is not None}, "execution_seconds": s.get("execution_seconds"),
+                "parameters": {k: v for k, v in {**{**r["parameters"], **(r["parameters"].get("algorithm_params") or {})}, **(s.get("parameters_used") or {})}.items() if k not in ("features", "algorithm_params") and v is not None}, "execution_seconds": s.get("execution_seconds"),
                 "total_records": s["total_records"], "stability": s.get("stability"), "suitability_notes": s.get("suitability_notes", []),
                 "label_evaluation": s.get("label_evaluation", []), "features": s.get("features", [])}
         if kind == "anomaly":
@@ -230,6 +230,8 @@ async def cron_weekly(request: Request):
     try:
         env = await request.json()
     except ValueError:
+        env = {}
+    if not isinstance(env, dict):
         env = {}
     run_id = request.headers.get("x-webhook-id") or (env or {}).get("run_id") or str(uuid.uuid4())
     res = await db.cron_runs.update_one({"run_id": run_id}, {"$setOnInsert": {"run_id": run_id, "received_at": now_iso()}}, upsert=True)

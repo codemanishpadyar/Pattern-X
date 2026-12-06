@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 3 retested the fixes for the iteration-2 action items. Backend: the new tests/test_iteration3_fixes.py passes 6 of 6. The full regression suite (excluding the contact test, which emails the real owner, and the cron re-run test) passes 45 of 45. Verified fixed: (1) on Mobile Payments, clustering label_evaluation for DBSCAN and GMM lists isFraud and not isFlaggedFraud; (2) the DBSCAN noise text reads 'Noise: DBSCAN left 52 sparse records (0.9%) with higher ...' with no repeated words; (3) the GET /api/compare JSON now includes the auto-chosen eps/min_samples (DBSCAN) and covariance_type (GMM), matching summary.parameters_used; (4) the cron endpoint with the correct bearer returns 200 for an empty body and for a text/plain non-JSON body, and still returns 401 without a bearer; (5) review=reviewed|unreviewed combined with 'Row N' search now applies both filters (all 4 combinations checked). Frontend (Playwright, user A, 1920 desktop + 390 mobile): the algorithm picker follows the displayed run (Mobile -> One-Class SVM, Card -> Isolation Forest, Retail -> One-Class SVM; Patterns Mobile -> GMM, and choosing a DBSCAN run from history switches the picker to DBSCAN). Right after a new LOF run finished on Retail, RunHistory showed 'Local Outlier Factor · Dec 6, 2026, 8:46 AM · completed' (not blank). The DBSCAN stat card hint reads 'found from data density'. The stability text says 'Shown alongside the label metrics as a robustness check.' on Card and Mobile and 'Used instead of accuracy because no verified labels exist.' on Retail. Compare Retail shows compare-consensus-empty. At 390px, scrollWidth is 390 on compare, anomaly and patterns; the wide tables (640-760px) scroll inside overflow-x:auto wrappers. No console errors and no 5xx responses. One fix is still incomplete: the Compare page still shows 'defaults' for DBSCAN and GMM, because the frontend params() helper only reads parameters.algorithm_params.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/cron/weekly-reanalysis", "issue": "A valid JSON body that is not an object (e.g. '\"x\"' or '[1,2]' with no X-Webhook-Id header) returns 500: AttributeError: 'str' object has no attribute 'get' at routes_extra.py:234, from `(env or {}).get(...)`. Fix: `if not isinstance(env, dict): env = {}`."},
+      {"endpoint": "GET /api/compare parameters", "issue": "The response still contains a nested 'algorithm_params' dict holding the requested None values (e.g. {'eps': None, 'min_samples': None}) next to the real top-level values. This is harmless but confusing. Consider dropping algorithm_params or overwriting it with parameters_used."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Compare page parameters column (Compare.jsx line 20, params())", "issue": "The backend now returns eps=0.0171, min_samples=10 (DBSCAN) and covariance_type=full (GMM) as top-level keys of a.parameters. params() only reads p.algorithm_params, which is all None for auto runs, so the Pattern discovery table still shows 'defaults' for K-Means, DBSCAN and GMM (checked on Retail). The fix is incomplete on the UI side. Suggested: build the list from Object.entries(p) excluding algorithm_params, contamination and k when null, or merge p.algorithm_params with the top-level keys and skip nulls.", "selector": "[data-testid=compare-page] Pattern discovery table", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration3_fixes.py", "/app/backend/tests/test_ml_engine.py", "/app/backend/tests/test_patternx_api.py", "/app/test_reports/pytest/pytest_results_iter3.xml"],
+  "action_items": [
+    "Compare.jsx params(): show the top-level parameters_used values (eps, min_samples, covariance_type) instead of only algorithm_params, so DBSCAN/GMM no longer show 'defaults'",
+    "cron_weekly: treat a non-dict JSON body as {} (it currently returns 500 for a string or list body)"
+  ],
+  "critical_code_review_comments": [
+    "The compare response duplicates parameters: a nested algorithm_params with None values plus the merged top-level keys. Pick one shape.",
+    "Uvicorn reload still watches tests/; adding test_iteration3_fixes.py restarted the backend (no runs were in progress)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration3_fixes.py"],
+  "success_rate": {"backend": "100% (45/45 regression + 6/6 new; 1 minor 500 edge case found manually)", "frontend": "~95% (9 of the 10 UI fixes verified; the compare parameters display is still 'defaults')"},
+  "seed_data_creation": "New completed runs on user A's sample datasets: Mobile DBSCAN auto, Mobile GMM auto, Retail LOF (UI), plus the runs the regression suite creates. A TEST_ investigation on a Card iforest row was created and deleted by id. One manual cron call with the new webhook id 'dummy-not-used' re-ran user A's enabled schedule (the weekly email went to the analyst test inbox). Its cron_runs record was deleted by run_id. The contact test was not run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_iteration3_fixes.py imports helpers from test_ml_engine.py. Its tests share state (ST) within the module, which is safe under --dist loadscope. The cron empty-body test reuses the latest cron_runs.run_id, so it does not re-run schedules. Exclude the contact and cron tests with -k 'not contact and not cron_webhook' to avoid real emails. UI login uses a single-use ticket: python3 /app/scripts/clerk_token.py <email> ticket."
+}
