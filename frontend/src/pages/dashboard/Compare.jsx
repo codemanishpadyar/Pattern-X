@@ -79,11 +79,11 @@ function Body({ id }) {
           </ChartCard>
         </div>
       )}
-      {d.consensus_records.length > 0 && (
+      {d.anomaly.length > 1 && (
         <div className="px-card p-5">
           <h3 className="mb-1 font-semibold text-white">Flagged by every algorithm</h3>
           <p className="mb-3 text-xs text-slate-500">The strongest candidates for review – consistent across different detection methods.</p>
-          <T testId="compare-consensus-table" head={["Record", ...Object.keys(d.consensus_records[0].scores)]} rows={d.consensus_records.map((r) => [r.record_reference, ...Object.values(r.scores).map((v) => v.toFixed(3))])} />
+          {!d.consensus_records.length ? <p className="text-sm text-slate-500" data-testid="compare-consensus-empty">No record was flagged by every algorithm – review each algorithm's top records separately.</p> : <T testId="compare-consensus-table" head={["Record", ...Object.keys(d.consensus_records[0].scores)]} rows={d.consensus_records.map((r) => [r.record_reference, ...Object.values(r.scores).map((v) => v.toFixed(3))])} />}
         </div>
       )}
       <div className="px-card p-5">

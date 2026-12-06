@@ -65,7 +65,7 @@ function Results({ run, setRun }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard testId="cluster-stat-k" icon={Layers} accent="text-indigo-400" label="Total clusters" value={s.k} hint={s.auto_k ? "chosen automatically" : "chosen by you"} />
+        <StatCard testId="cluster-stat-k" icon={Layers} accent="text-indigo-400" label="Total clusters" value={s.k} hint={run.algorithm_key === "dbscan" ? "found from data density" : s.auto_k ? "chosen automatically" : "chosen by you"} />
         <StatCard testId="cluster-stat-records" icon={Rows3} label="Records clustered" value={s.total_records.toLocaleString()} />
         <StatCard testId="cluster-stat-silhouette" icon={Gauge} accent="text-emerald-400" label="Silhouette" value={s.silhouette} hint="-1 to 1, higher = better separated" />
         {s.noise_records != null ? <StatCard testId="cluster-stat-noise" icon={Network} label="Noise records" value={s.noise_records.toLocaleString()} hint={`${s.noise_pct}% · eps ${s.eps}, min_samples ${s.min_samples}`} />
@@ -138,6 +138,7 @@ export default function Patterns() {
   const setP = (key) => (v) => setPrm((x) => ({ ...x, [key]: v }));
   useEffect(() => { if (me.data) setK(String(me.data.settings.default_clusters)); }, [me.data]);
   const runner = useRunner("clustering", selected);
+  useEffect(() => { if (runner.run?.algorithm_key) setAlgo(runner.run.algorithm_key); }, [runner.run?.id, runner.run?.algorithm_key]);
   if (loading) return <Loading />;
   if (!datasets.length || !selected) return <div className="space-y-6"><PageHeader title="Pattern Discovery" /><NoDatasets /></div>;
   const active = runner.run && ["queued", "running"].includes(runner.run.status);

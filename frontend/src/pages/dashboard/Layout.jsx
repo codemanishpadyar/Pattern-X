@@ -85,7 +85,7 @@ export default function DashboardLayout() {
             <SidebarNav onNavigate={() => setMobile(false)} onLogout={logout} />
           </SheetContent>
         </Sheet>
-        <div className="lg:pl-64">
+        <div className="min-w-0 [overflow-x:clip] lg:pl-64">
           <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#16223b] bg-[#050b14]/85 px-4 backdrop-blur-md sm:px-6">
             <button data-testid="mobile-sidebar-toggle" className="rounded-md p-2 text-slate-300 lg:hidden" aria-label="Open navigation" onClick={() => setMobile(true)}><Menu className="h-5 w-5" /></button>
             <p className="hidden text-sm text-slate-400 lg:block">Welcome back{user?.firstName ? `, ${user.firstName}` : ""}</p>

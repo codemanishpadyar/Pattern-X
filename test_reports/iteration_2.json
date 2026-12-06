@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 2 tested the multi-algorithm ML engine, backend and frontend. Backend: 41 of 41 pytest tests pass (24 existing regression tests in test_patternx_api.py + 17 new tests in test_ml_engine.py). All 6 algorithms (iforest, lof, ocsvm, kmeans, dbscan, gmm) completed on Card Transactions, Mobile Payments, Online Retail and a TEST_ custom CSV with missing values and free text. Every summary has algorithm_name, execution_seconds, stability and suitability_notes. label_evaluation (precision/recall/f1/roc_auc/confusion, and the confusion counts add up to total_records) is present for Card (Class) and Mobile (isFraud) and empty for Retail and the custom CSV. Bad input returns 422: unknown algorithm, n_estimators=10, bad kernel, eps=0, bad covariance. DBSCAN with eps 0.01 fails with a clear message mentioning eps. DBSCAN noise: the cluster=0 results total equals noise_records, and the profile is named Noise. Starting the same algorithm twice returns 409, while a different algorithm runs at the same time (202). Compare: latest run per algorithm, 3 Jaccard overlap pairs, consensus, ARI agreement, has_labels true for Card and false for Retail; user B gets 404. Investigations: upsert keeps the same id, counts and confirmed_rate (0.5) are correct, reviewed/unreviewed filters work, bad status returns 422, user B gets 404 on PUT and DELETE and sees an empty list. Schedules: CRUD works; run-now creates a run with source 'scheduled' and last_status 'completed, email sent'; user B gets 404. Cron: no bearer and wrong bearer return 401; the correct secret returns 200 and re-ran the enabled schedule; a repeated X-Webhook-Id was not re-run. Contact form: only 1 test message was sent (existing regression test); backend log shows email/send 202 Accepted. The CSV report includes 'Anomaly algorithm, Local Outlier Factor' and execution seconds. Frontend (Playwright, user A): Anomaly page algorithm cards, Advanced parameters (n_estimators, n_neighbors, kernel and gamma), run button text changing with the algorithm, a run with n_estimators=120, run-meta (time and stability), disclaimer, label accuracy panel with confusion matrix (Card) and label-accuracy-none (Retail), drawer review (Needs action + notes) -> review badge, human review counts, Reviewed filter (1 row), schedule toggle off/on and Run now -> 'completed, email sent'. Patterns page: DBSCAN with eps 1.5 and min_samples 10 -> noise stat and a Noise profile, cluster-label-eval; GMM with diag covariance -> confidence stat. Compare page: both Run-all buttons show the running indicator and poll until done; all tables render; label columns appear for Card and not for Retail. Overview, upload, explorer, analytics, reports, profile, settings and demo all load with no console errors and no 5xx responses. Issues found: page-level horizontal overflow on mobile, plus several minor wording and UI-state bugs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "ml.run_clustering label_evaluation", "issue": "Label columns with no positive values are still evaluated. On Mobile Payments, 'isFlaggedFraud' (all 0) shows 'ARI 0 · NMI 0' and a 0% rate per cluster. run_anomaly skips such columns (if pos.sum()); clustering should do the same."},
+      {"endpoint": "ml.run_clustering DBSCAN noise description", "issue": "The text duplicates a word: 'Noise: DBSCAN left 57 records (0.9%) sparse records with higher ...'. The .replace(' with ', ' sparse records with ') produces 'records ... sparse records'."},
+      {"endpoint": "GET /api/compare parameters", "issue": "The parameters shown are the requested values (DBSCAN/GMM show 'defaults'), not summary.parameters_used. The automatically chosen eps, min_samples and covariance_type are hidden, so runs are hard to compare."},
+      {"endpoint": "POST /api/cron/weekly-reanalysis", "issue": "An empty or non-JSON body returns 400 before the webhook is acknowledged. If the scheduler ever posts with no body, the cron will never run. Consider treating a missing body as {}."},
+      {"endpoint": "GET /api/analysis/{id}/results", "issue": "When review=reviewed|unreviewed is combined with a 'Row N' search, the review filter overwrites q['record_index'] and the search is ignored."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Mobile layout (390px)", "issue": "The whole page scrolls sideways: document scrollWidth is 698px on /dashboard/compare and 498px on /dashboard/anomaly. Chart cards and the features header ('Recommended / All eligible') stick out past the viewport. Wide tables should scroll inside their card (overflow-x-auto on the wrapper, min-w-0 on grid children).", "selector": "[data-testid=compare-page], [data-testid=feature-picker]", "priority": "MEDIUM"},
+      {"component": "RunHistory select", "issue": "Right after a new run finishes, the run-history dropdown is blank. The selected run.id is not in the runs list yet, so the Select has no matching item. It shows correctly after a reload.", "selector": "[data-testid=anomaly-run-history], [data-testid=cluster-run-history]", "priority": "LOW"},
+      {"component": "Patterns stat card", "issue": "For DBSCAN, 'Total clusters' says 'chosen by you', but the number of groups comes from the data density (auto_k is false for DBSCAN).", "selector": "[data-testid=cluster-stat-k]", "priority": "LOW"},
+      {"component": "Algorithm picker vs displayed run", "issue": "On Mobile Payments the latest displayed run is One-Class SVM, but the Isolation Forest card is selected. The picker does not follow the algorithm of the shown run.", "selector": "[data-testid^=anomaly-algo-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Run meta / Method & validation", "issues": ["The stability text always says 'Used instead of accuracy when no verified labels exist', even on labelled datasets (Card, Mobile) where accuracy is also shown."]},
+      {"screen": "Compare (Retail)", "issues": ["The consensus table is hidden when no record is flagged by all 3 algorithms. Consider a short empty-state line so the section doesn't just disappear."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ml_engine.py", "/app/backend/tests/test_patternx_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the page-level horizontal overflow at 390px on the Compare and Anomaly pages",
+    "Skip clustering label_evaluation for label columns with no positives (e.g. isFlaggedFraud)",
+    "Fix the duplicated wording in the DBSCAN noise description",
+    "Show parameters_used (automatically chosen eps, min_samples, covariance) in the compare tables",
+    "Refresh the runs list (or show a placeholder) so RunHistory is not blank after a new run",
+    "Change the DBSCAN 'chosen by you' hint, and the 'no verified labels' stability text on labelled datasets",
+    "Optional: let the cron endpoint accept an empty body"
+  ],
+  "critical_code_review_comments": [
+    "Uvicorn's reloader also watches /app/backend/tests, so adding or changing a test file restarts the backend and stops any analysis in progress. The startup hook recovers stuck runs, but consider excluding tests/ from reload.",
+    "_run_all_schedules runs schedules one after another and polls each for up to 10 minutes. With many users the weekly cron takes very long; consider bounded concurrency.",
+    "compare() loads every cluster_results row for each clustering run with to_list(None). That is fine for 6k rows, but costly near MAX_ANALYSIS_ROWS; consider a projection-only aggregate or a sample.",
+    "ml.py is 678 lines, close to the 700-line limit; consider splitting it into parsing, anomaly and clustering modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_ml_engine.py"],
+  "success_rate": {"backend": "100% (41/41)", "frontend": "95% (all flows work; mobile overflow and minor UI-state issues)"},
+  "seed_data_creation": "Each run created and then deleted a TEST_ml_custom.csv dataset (with its runs and a TEST_ schedule), and TEST_ investigations, all removed by id. A UI review on Card iforest row 2469 was deleted. A CSV report was generated and deleted. User A's Card schedule was toggled off and back on (still enabled) and run-now was triggered. Extra completed runs now exist on all 3 sample datasets. One contact message was sent (regression test). Weekly-summary emails went to the analyst test inbox (run-now and cron, each run twice).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests with `cd /app/backend && python -m pytest tests/ -q` (2 xdist workers; use -n 0 for serial runs). test_ml_engine.py uses the fixed sample dataset ids for user A (Card e49bb42a..., Mobile 97c15373..., Retail d49954c1...). The cron test triggers ALL enabled schedules (user A's Card schedule) and sends emails to the test inbox. The contact test in test_patternx_api.py sends 1 real email to the owner, so avoid running it repeatedly. UI login: python3 /app/scripts/clerk_token.py <email> ticket -> /sign-in?__clerk_ticket=... (tickets are single-use)."
+}

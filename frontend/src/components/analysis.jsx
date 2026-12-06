@@ -29,6 +29,7 @@ export function useRunner(kind, datasetId) {
         const r = await fetchRun(id);
         if (r.status === "queued" || r.status === "running") timer.current = setTimeout(tick, 1500);
         else {
+          setRuns((rs) => (rs.some((x) => x.id === r.id) ? rs.map((x) => (x.id === r.id ? { ...x, status: r.status } : x)) : [r, ...rs]));
           if (r.status === "completed") toast.success(`${r.algorithm} finished on "${r.dataset_name}".`);
           else toast.error(r.error || "Analysis failed.");
           loadList(false);
@@ -78,13 +79,14 @@ export function useRunner(kind, datasetId) {
 
 export function FeaturePicker({ datasetId, value, onChange }) {
   const f = useFetch(`/datasets/${datasetId}/features`);
-  useEffect(() => { if (f.data) onChange(f.data.features.filter((x) => x.default).map((x) => x.name)); /* eslint-disable-next-line */ }, [f.data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (f.data) onChange(f.data.features.filter((x) => x.default).map((x) => x.name)); }, [f.data]);
   if (f.loading) return <Loading label="Detecting usable features…" />;
   if (f.error) return <ErrorState message={f.error} onRetry={f.reload} />;
   const toggle = (n) => onChange(value.includes(n) ? value.filter((x) => x !== n) : [...value, n]);
   return (
     <div data-testid="feature-picker">
-      <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span>{value.length} feature(s) selected</span>
         <span className="flex gap-3">
           <button className="text-sky-400 hover:underline" data-testid="features-default" onClick={() => onChange(f.data.features.filter((x) => x.default).map((x) => x.name))}>Recommended</button>
@@ -106,7 +108,7 @@ export function FeaturePicker({ datasetId, value, onChange }) {
 export function RunHistory({ runs, run, onSelect, testId }) {
   if (runs.length < 2) return null;
   return (
-    <Select value={run?.id} onValueChange={onSelect}>
+    <Select value={runs.some((r) => r.id === run?.id) ? run.id : undefined} onValueChange={onSelect}>
       <SelectTrigger data-testid={testId} className="w-full border-[#1e2f52] bg-[#0a1324] sm:w-64"><SelectValue placeholder="Previous runs" /></SelectTrigger>
       <SelectContent className="bg-[#0a1324]">{runs.map((r) => <SelectItem key={r.id} value={r.id}>{r.algorithm} · {fmtDate(r.started_at)} · {r.status}</SelectItem>)}</SelectContent>
     </Select>
@@ -230,7 +232,7 @@ export function RunMeta({ s }) {
         {s.execution_seconds != null && <span className="rounded-full border border-[#1e2f52] px-2.5 py-0.5 font-mono text-slate-300" data-testid="run-exec-time">{s.execution_seconds}s execution</span>}
         {s.stability && <span className="rounded-full border border-emerald-500/40 px-2.5 py-0.5 text-emerald-300" data-testid="run-stability">stability {s.stability.score} · {s.stability.interpretation}</span>}
       </div>
-      {s.stability && <p className="text-xs text-slate-500">{s.stability.method}. Used instead of accuracy when no verified labels exist.</p>}
+      {s.stability && <p className="text-xs text-slate-500">{s.stability.method}. {s.label_evaluation?.length ? "Shown alongside the label metrics as a robustness check." : "Used instead of accuracy because no verified labels exist."}</p>}
       {(s.suitability_notes || []).map((n) => <p key={n} className="flex gap-2 text-xs text-amber-200"><Info className="mt-0.5 h-3 w-3 shrink-0" />{n}</p>)}
     </div>
   );

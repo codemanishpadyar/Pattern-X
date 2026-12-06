@@ -212,6 +212,7 @@ export default function Anomaly() {
   const setP = (k) => (v) => setPrm((x) => ({ ...x, [k]: v }));
   useEffect(() => { if (me.data) setContamination(me.data.settings.default_contamination); }, [me.data]);
   const runner = useRunner("anomaly", selected);
+  useEffect(() => { if (runner.run?.algorithm_key) setAlgo(runner.run.algorithm_key); }, [runner.run?.id, runner.run?.algorithm_key]);
   if (loading) return <Loading />;
   if (!datasets.length || !selected) return <div className="space-y-6"><PageHeader title="Anomaly Detection" /><NoDatasets /></div>;
   const active = runner.run && ["queued", "running"].includes(runner.run.status);

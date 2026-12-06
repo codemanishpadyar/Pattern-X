@@ -627,7 +627,7 @@ def run_clustering(df, types, features=None, k=None, algorithm="kmeans", params=
                          "category_modes": cat_mode})
     for pr in profiles:
         if pr["cluster"] == 0:
-            pr["description"] = pr["description"].replace("Cluster 0 groups", "Noise: DBSCAN left", 1).replace(" with ", " sparse records with ", 1)
+            pr["description"] = pr["description"].replace("Cluster 0 groups", "Noise: DBSCAN left", 1).replace(" records (", " sparse records (", 1)
     extra = {}
     if gmm is not None:
         proba = gmm.predict_proba(Xs).max(axis=1)
@@ -646,7 +646,7 @@ def run_clustering(df, types, features=None, k=None, algorithm="kmeans", params=
                      "interpretation": "stable" if ari >= 0.7 else "moderately stable" if ari >= 0.4 else "unstable – treat groups as tentative"}
     label_eval = []
     for c, t in types.items():
-        if c.lower().replace(" ", "") in LABEL_NAMES and t == "numeric" and c not in num and set(work[c].dropna().unique()) <= {0, 1}:
+        if c.lower().replace(" ", "") in LABEL_NAMES and t == "numeric" and c not in num and set(work[c].dropna().unique()) <= {0, 1} and work[c].fillna(0).sum() > 0:
             y = work[c].fillna(0).values.astype(int)
             label_eval.append({"column": c, "ari": round(float(adjusted_rand_score(y, labels)), 4),
                                "nmi": round(float(normalized_mutual_info_score(y, labels)), 4),

@@ -87,3 +87,5 @@
 
 .recharts-text { fill: #94a3b8; }
 .recharts-cartesian-grid line { stroke: #16223b; }
+
+.grid > * { min-width: 0; }

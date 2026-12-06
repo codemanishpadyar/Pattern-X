@@ -178,7 +178,11 @@ async def run_results(run_id: str, page: int = Query(1, ge=1), page_size: int = 
     if review and run["analysis_type"] == "anomaly":
         rev = await db.investigations.find({"analysis_run_id": run_id, "user_id": user["user_id"]}, {"record_index": 1}).to_list(None)
         ids = [r["record_index"] for r in rev]
-        q["record_index"] = {"$in": ids} if review == "reviewed" else {"$nin": ids}
+        cond = {"$in": ids} if review == "reviewed" else {"$nin": ids}
+        if isinstance(q.get("record_index"), int):
+            q["$and"] = [{"record_index": q.pop("record_index")}, {"record_index": cond}]
+        else:
+            q["record_index"] = cond
     total = await coll.count_documents(q)
     items = await coll.find(q, {"_id": 0, "user_id": 0, "analysis_run_id": 0}).sort(sort_spec).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
     if run["analysis_type"] == "anomaly" and items:

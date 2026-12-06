@@ -25,6 +25,14 @@ Build PatternX – "Discover Invisible Patterns": an AI-powered anomaly detectio
 - Overview KPIs + charts from DB; Reports PDF/XLSX/CSV generate/list/download/delete; Profile; Settings
 - Tested: iteration_1 – backend 24/24, frontend ~94% → reported issues fixed
 
+## Upgrade 2026-12-06 (iteration 2)
+- Multi-algorithm engine: anomaly = Isolation Forest / LOF / One-Class SVM; clustering = K-Means / DBSCAN / GMM; per-algorithm params, suitability notes, standardisation, execution time, stability (subsample Jaccard / ARI)
+- Label metrics (precision, recall, F1, ROC-AUC, PR-AUC, precision@k, confusion matrix; ARI/NMI for clustering) only when a verified 0/1 label column exists
+- Compare Algorithms page (/dashboard/compare): run-all buttons, metrics tables, overlap/consensus, cluster distribution, ARI agreement
+- Saved investigations (status + notes per flagged record, human-review hit rate)
+- Contact form email alerts to CONTACT_ALERT_EMAIL (Emergent managed Resend)
+- Weekly re-analysis schedules (.emergent/crons.yml Monday 08:00 UTC → /api/cron/weekly-reanalysis) with summary email to dataset owner; "Run now" button
+
 ## Backlog
 - P1: delete storage objects physically when supported; per-dataset cleanup of temp cache
 - P1: TypeScript migration (requested TS; JS used for platform template compatibility)
