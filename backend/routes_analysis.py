@@ -1,7 +1,9 @@
 import asyncio
 import csv
 import io
+import time
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -18,14 +20,31 @@ _tasks: set = set()
 
 class AnomalyIn(BaseModel):
     dataset_id: str = Field(..., max_length=64)
+    algorithm: Literal["iforest", "lof", "ocsvm"] = "iforest"
     features: list[str] | None = Field(None, max_length=200)
     contamination: float = Field(0.05, ge=0.005, le=0.25)
+    n_estimators: int = Field(200, ge=50, le=500)
+    n_neighbors: int = Field(20, ge=5, le=100)
+    kernel: Literal["rbf", "linear", "poly", "sigmoid"] = "rbf"
+    gamma: Literal["scale", "auto"] = "scale"
+
+    def algo_params(self):
+        return {"iforest": {"n_estimators": self.n_estimators}, "lof": {"n_neighbors": self.n_neighbors},
+                "ocsvm": {"kernel": self.kernel, "gamma": self.gamma}}[self.algorithm]
 
 
 class ClusterIn(BaseModel):
     dataset_id: str = Field(..., max_length=64)
+    algorithm: Literal["kmeans", "dbscan", "gmm"] = "kmeans"
     features: list[str] | None = Field(None, max_length=200)
     n_clusters: int | None = Field(None, ge=2, le=10)
+    eps: float | None = Field(None, gt=0, le=20)
+    min_samples: int | None = Field(None, ge=2, le=200)
+    covariance_type: Literal["full", "tied", "diag", "spherical"] | None = None
+
+    def algo_params(self):
+        return {"kmeans": {}, "dbscan": {"eps": self.eps, "min_samples": self.min_samples},
+                "gmm": {"covariance_type": self.covariance_type}}[self.algorithm]
 
 
 async def get_owned_run(run_id: str, user: dict) -> dict:
@@ -41,12 +60,15 @@ async def _process(run_id: str, ds: dict):
     p = run["parameters"]
     try:
         df, types, _ = await load_frame(ds)
+        t0 = time.perf_counter()
+        algo_p = {k: v for k, v in (p.get("algorithm_params") or {}).items() if v is not None}
         if run["analysis_type"] == "anomaly":
-            summary, records = await run_in_threadpool(ml.run_isolation_forest, df, types, p.get("features"), p["contamination"])
+            summary, records = await run_in_threadpool(ml.run_anomaly, df, types, p.get("features"), p["contamination"], run["algorithm_key"], algo_p)
             coll = db.anomaly_results
         else:
-            summary, records = await run_in_threadpool(ml.run_kmeans, df, types, p.get("features"), p.get("n_clusters"))
+            summary, records = await run_in_threadpool(ml.run_clustering, df, types, p.get("features"), p.get("n_clusters"), run["algorithm_key"], algo_p)
             coll = db.cluster_results
+        summary["execution_seconds"] = round(time.perf_counter() - t0, 2)
         await db.analysis_runs.update_one({"id": run_id}, {"$set": {"progress": 80}})
         if not await db.datasets.find_one({"id": ds["id"], "is_deleted": False}, {"_id": 1}):
             return
@@ -67,14 +89,14 @@ async def _process(run_id: str, ds: dict):
             "completed_at": now_iso()}})
 
 
-async def _start(kind: str, algorithm: str, ds_id: str, params: dict, user: dict):
+async def _start(kind: str, algo_key: str, ds_id: str, params: dict, user: dict, source: str = "manual"):
     ds = await get_owned_dataset(ds_id, user)
-    active = await db.analysis_runs.find_one({"dataset_id": ds_id, "user_id": user["user_id"], "analysis_type": kind,
+    active = await db.analysis_runs.find_one({"dataset_id": ds_id, "user_id": user["user_id"], "analysis_type": kind, "algorithm_key": algo_key,
                                               "status": {"$in": ["queued", "running"]}}, {"_id": 0})
     if active:
-        raise HTTPException(status_code=409, detail="An analysis of this type is already running for this dataset. Please wait for it to finish.")
+        raise HTTPException(status_code=409, detail=f"{ml.ALGO_NAMES[algo_key]} is already running on this dataset. Please wait for it to finish.")
     run = {"id": str(uuid.uuid4()), "dataset_id": ds_id, "dataset_name": ds["dataset_name"], "user_id": user["user_id"],
-           "analysis_type": kind, "algorithm": algorithm, "parameters": params, "status": "queued", "progress": 5,
+           "analysis_type": kind, "algorithm": ml.ALGO_NAMES[algo_key], "algorithm_key": algo_key, "source": source, "parameters": params, "status": "queued", "progress": 5,
            "started_at": now_iso(), "completed_at": None, "error": None}
     await db.analysis_runs.insert_one(run)
     task = asyncio.create_task(_process(run["id"], ds))
@@ -87,14 +109,15 @@ async def _start(kind: str, algorithm: str, ds_id: str, params: dict, user: dict
 
 @router.post("/anomaly-detection", status_code=202, dependencies=[Depends(rate_limit("analysis", 20))])
 async def start_anomaly(body: AnomalyIn, user: dict = Depends(current_user)):
-    return await _start("anomaly", "Isolation Forest", body.dataset_id,
-                        {"features": body.features, "contamination": body.contamination}, user)
+    return await _start("anomaly", body.algorithm, body.dataset_id,
+                        {"features": body.features, "contamination": body.contamination, "algorithm_params": body.algo_params()}, user)
 
 
 @router.post("/clustering", status_code=202, dependencies=[Depends(rate_limit("analysis", 20))])
 async def start_clustering(body: ClusterIn, user: dict = Depends(current_user)):
-    return await _start("clustering", "K-Means", body.dataset_id,
-                        {"features": body.features, "n_clusters": body.n_clusters}, user)
+    return await _start("clustering", body.algorithm, body.dataset_id,
+                        {"features": body.features, "n_clusters": body.n_clusters if body.algorithm != "dbscan" else None,
+                         "algorithm_params": body.algo_params()}, user)
 
 
 @router.get("")
@@ -110,7 +133,7 @@ async def list_runs(dataset_id: str | None = None, analysis_type: str | None = Q
     runs = await db.analysis_runs.find(q, {"_id": 0, "user_id": 0, "summary.score_histogram": 0, "summary.elbow": 0}).sort("started_at", -1).to_list(200)
     for r in runs:
         s = r.get("summary") or {}
-        r["summary"] = {k: s.get(k) for k in ("total_records", "anomalies", "investigate", "anomaly_pct", "k", "silhouette") if k in s}
+        r["summary"] = {k: s.get(k) for k in ("total_records", "anomalies", "investigate", "anomaly_pct", "k", "silhouette", "execution_seconds", "noise_records") if k in s}
     return runs
 
 
@@ -124,8 +147,9 @@ async def get_run(run_id: str, user: dict = Depends(current_user)):
 @router.get("/{run_id}/results")
 async def run_results(run_id: str, page: int = Query(1, ge=1), page_size: int = Query(25, ge=5, le=100),
                       status: str | None = Query(None, pattern="^(Normal|Anomaly Detected|Requires Investigation|flagged)$"),
-                      cluster: int | None = Query(None, ge=1, le=10), search: str | None = Query(None, max_length=60),
+                      cluster: int | None = Query(None, ge=0, le=60), search: str | None = Query(None, max_length=60),
                       sort: str = Query("score_desc", pattern="^(score_desc|score_asc|row_asc|row_desc)$"),
+                      review: str | None = Query(None, pattern="^(reviewed|unreviewed)$"),
                       user: dict = Depends(current_user)):
     run = await get_owned_run(run_id, user)
     if run["status"] != "completed":
@@ -141,7 +165,7 @@ async def run_results(run_id: str, page: int = Query(1, ge=1), page_size: int = 
                      "row_asc": [("record_index", 1)], "row_desc": [("record_index", -1)]}[sort]
     else:
         coll = db.cluster_results
-        if cluster:
+        if cluster is not None:
             q["cluster_label"] = cluster
         sort_spec = [("record_index", -1 if sort == "row_desc" else 1)]
     if search:
@@ -151,8 +175,18 @@ async def run_results(run_id: str, page: int = Query(1, ge=1), page_size: int = 
             q["record_index"] = int(digits) - 1
         elif run["analysis_type"] == "anomaly":
             q["top_features.feature"] = s
+    if review and run["analysis_type"] == "anomaly":
+        rev = await db.investigations.find({"analysis_run_id": run_id, "user_id": user["user_id"]}, {"record_index": 1}).to_list(None)
+        ids = [r["record_index"] for r in rev]
+        q["record_index"] = {"$in": ids} if review == "reviewed" else {"$nin": ids}
     total = await coll.count_documents(q)
     items = await coll.find(q, {"_id": 0, "user_id": 0, "analysis_run_id": 0}).sort(sort_spec).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
+    if run["analysis_type"] == "anomaly" and items:
+        revs = {r["record_index"]: r for r in await db.investigations.find(
+            {"analysis_run_id": run_id, "user_id": user["user_id"], "record_index": {"$in": [i["record_index"] for i in items]}},
+            {"_id": 0, "user_id": 0}).to_list(None)}
+        for it in items:
+            it["review"] = revs.get(it["record_index"])
     if run["analysis_type"] == "clustering" and items:
         ds = await get_owned_dataset(run["dataset_id"], user)
         df, _, _ = await load_frame(ds)

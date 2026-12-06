@@ -8,7 +8,12 @@ import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import (adjusted_rand_score, average_precision_score, normalized_mutual_info_score,
+                             roc_auc_score, silhouette_score)
+from sklearn.mixture import GaussianMixture
+from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
+from sklearn.svm import OneClassSVM
+from sklearn.cluster import DBSCAN
 from sklearn.preprocessing import StandardScaler
 
 from core import clean_value
@@ -322,18 +327,104 @@ def _fmt(v):
     return f"{v:,.0f}" if a >= 1000 else f"{v:,.2f}" if a >= 1 else f"{v:.4f}"
 
 
-# ---------- Isolation Forest ----------
+ALGO_NAMES = {"iforest": "Isolation Forest", "lof": "Local Outlier Factor", "ocsvm": "One-Class SVM",
+              "kmeans": "K-Means", "dbscan": "DBSCAN", "gmm": "Gaussian Mixture"}
+OCSVM_TRAIN_CAP = 10000
+DBSCAN_CAP = 20000
+
+
+def _scaled(X):
+    return np.clip(np.nan_to_num(StandardScaler().fit_transform(X)), -10, 10)
+
+
+def _score_anomaly(X, algorithm, contamination, p, seed=42):
+    """Return (pred, raw) where pred==-1 is anomalous and higher raw = more unusual."""
+    if algorithm == "iforest":
+        m = IsolationForest(n_estimators=int(p.get("n_estimators", 200)), contamination=contamination, random_state=seed, n_jobs=-1)
+        pred = m.fit_predict(X)
+        return pred, -m.score_samples(X)
+    Xs = _scaled(X)
+    if algorithm == "lof":
+        m = LocalOutlierFactor(n_neighbors=min(int(p.get("n_neighbors", 20)), len(Xs) - 1), contamination=contamination, n_jobs=-1)
+        pred = m.fit_predict(Xs)
+        return pred, -m.negative_outlier_factor_
+    idx = np.random.RandomState(seed).choice(len(Xs), min(len(Xs), OCSVM_TRAIN_CAP), replace=False)
+    m = OneClassSVM(nu=contamination, kernel=p.get("kernel", "rbf"), gamma=p.get("gamma", "scale")).fit(Xs[idx])
+    raw = -m.decision_function(Xs)
+    return np.where(raw > 0, -1, 1), raw
+
+
+def _stability_pairs(n, seed=7):
+    rng = np.random.RandomState(seed)
+    base = rng.choice(n, min(n, 4000), replace=False)
+    a = rng.choice(base, int(len(base) * 0.8), replace=False)
+    b = rng.choice(base, int(len(base) * 0.8), replace=False)
+    common = np.intersect1d(a, b)
+    return a, b, common
+
+
+def anomaly_stability(X, algorithm, contamination, p):
+    a, b, common = _stability_pairs(len(X))
+    if len(common) < 30:
+        return None
+    fa = dict(zip(a, _score_anomaly(X[a], algorithm, contamination, p, seed=1)[0] == -1))
+    fb = dict(zip(b, _score_anomaly(X[b], algorithm, contamination, p, seed=2)[0] == -1))
+    sa = {i for i in common if fa[i]}
+    sb = {i for i in common if fb[i]}
+    j = len(sa & sb) / max(len(sa | sb), 1)
+    return {"method": "Flag overlap (Jaccard) between two independent 80% subsamples", "score": round(j, 3),
+            "interpretation": "stable" if j >= 0.6 else "moderately stable" if j >= 0.35 else "unstable – treat flags as tentative"}
+
+
+def suitability(df_len, n_features, algorithm, p):
+    notes = []
+    if algorithm == "lof" and int(p.get("n_neighbors", 20)) >= df_len:
+        raise DataError("LOF needs more records than neighbours. Lower 'n_neighbors' or use a larger dataset.")
+    if algorithm == "ocsvm" and df_len > OCSVM_TRAIN_CAP:
+        notes.append(f"One-Class SVM scales poorly; it was trained on a random {OCSVM_TRAIN_CAP:,}-row sample and then scored every record.")
+    if algorithm == "lof" and n_features > 30:
+        notes.append("LOF relies on distances, which become less informative with many features; consider selecting fewer.")
+    if algorithm in ("dbscan",) and df_len > DBSCAN_CAP:
+        notes.append(f"DBSCAN memory grows quickly; a random {DBSCAN_CAP:,}-row sample was clustered.")
+    if algorithm in ("lof", "ocsvm", "dbscan", "gmm", "kmeans"):
+        notes.append("Features were standardised (zero mean, unit variance) because this algorithm is distance or density based.")
+    if df_len < 50:
+        notes.append("Very small dataset – results may be unreliable.")
+    return notes
+
+
+def label_metrics(pos, anomalous, flagged, raw):
+    tp, fp = int((pos & anomalous).sum()), int((~pos & anomalous).sum())
+    fn, tn = int((pos & ~anomalous).sum()), int((~pos & ~anomalous).sum())
+    prec, rec = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    k = int(pos.sum())
+    topk = np.argsort(-raw)[:k]
+    return {"confusion": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
+            "precision": round(prec, 4), "recall": round(rec, 4), "f1": round(2 * prec * rec / max(prec + rec, 1e-9), 4),
+            "roc_auc": round(float(roc_auc_score(pos, raw)), 4) if 0 < k < len(pos) else None,
+            "pr_auc": round(float(average_precision_score(pos, raw)), 4) if 0 < k < len(pos) else None,
+            "precision_at_k": round(float(pos[topk].mean()), 4) if k else None,
+            "recall_incl_investigate": round(float((pos & flagged).sum() / max(k, 1)), 4),
+            "base_rate": round(k / len(pos), 4)}
+
+
 def run_isolation_forest(df, types, features=None, contamination=0.05):
+    return run_anomaly(df, types, features, contamination, "iforest", {})
+
+
+def run_anomaly(df, types, features=None, contamination=0.05, algorithm="iforest", params=None):
+    p = params or {}
     if len(df) < 10:
         raise DataError("At least 10 records are needed to run anomaly detection.")
     work, note = _sample(df)
     num, cat = _resolve_features(work, types, features)
     X, xn = _matrix(work, num, cat)
-    model = IsolationForest(n_estimators=200, contamination=contamination, random_state=42, n_jobs=-1)
-    pred = model.fit_predict(X.values)
-    raw = -model.score_samples(X.values)
-    lo, hi = raw.min(), raw.max()
-    score = (raw - lo) / (hi - lo) if hi > lo else np.zeros_like(raw)
+    notes = suitability(len(work), X.shape[1], algorithm, p)
+    pred, raw = _score_anomaly(X.values, algorithm, contamination, p)
+    raw = np.nan_to_num(raw.astype(float), nan=0.0, posinf=0.0)
+    lo, hi = np.quantile(raw, 0.001), np.quantile(raw, 0.999)
+    raw_c = np.clip(raw, lo, hi)
+    score = (raw_c - lo) / (hi - lo) if hi > lo else np.zeros_like(raw)
     anomalous = pred == -1
     border = np.quantile(raw, max(0.0, 1 - 2 * contamination))
     investigate = (~anomalous) & (raw >= border)
@@ -374,7 +465,7 @@ def run_isolation_forest(df, types, features=None, contamination=0.05):
                     parts.append(f"{c} '{str(work[c].iloc[i])[:30]}' is rare ({rare[c][i] * 100:.1f}% of records)")
             if not parts:
                 parts.append("its combination of values is uncommon even though no single value is extreme")
-            lead = "Flagged because " if status[i] == "Anomaly Detected" else "Close to the anomaly threshold: "
+            lead = f"{ALGO_NAMES[algorithm]} flagged this record because " if status[i] == "Anomaly Detected" else "Close to the anomaly threshold: "
             expl = lead + "; ".join(parts) + ". " + NOT_WRONGDOING
         records.append({"record_index": int(ridx), "record_reference": f"Row {int(ridx) + 1}",
                         "anomaly_score": round(float(score[i]), 4), "raw_score": round(float(raw[i]), 5),
@@ -399,7 +490,7 @@ def run_isolation_forest(df, types, features=None, contamination=0.05):
             pos = work[c].fillna(0).values == 1
             if pos.sum():
                 flagged = anomalous | investigate
-                label_eval.append({"column": c, "labelled_positive": int(pos.sum()),
+                label_eval.append({**label_metrics(pos, anomalous, flagged, raw), "column": c, "labelled_positive": int(pos.sum()),
                                    "positive_flagged": int((pos & flagged).sum()),
                                    "flagged_total": int(flagged.sum()),
                                    "flagged_that_are_positive": int((pos & flagged).sum()),
@@ -409,7 +500,9 @@ def run_isolation_forest(df, types, features=None, contamination=0.05):
         "total_records": n, "normal": n - n_anom - n_inv, "anomalies": n_anom, "investigate": n_inv,
         "anomaly_pct": round(n_anom / n * 100, 2), "features": num, "categorical_features": cat,
         "missing_strategy": MISSING_STRATEGY, "contamination": contamination,
-        "threshold_score": round(float((raw[anomalous].min() - lo) / (hi - lo)) if n_anom and hi > lo else 1.0, 4),
+        "threshold_score": round(float((raw_c[anomalous].min() - lo) / (hi - lo)) if n_anom and hi > lo else 1.0, 4),
+        "algorithm": algorithm, "algorithm_name": ALGO_NAMES[algorithm], "suitability_notes": notes,
+        "stability": anomaly_stability(X.values, algorithm, contamination, p),
         "score_histogram": hist, "feature_deviation": feat_dev, "label_evaluation": label_eval, "sampling_note": note,
         "overall_means": {f: clean_value(xn[f].mean()) for f in num[:15]},
     }
@@ -437,18 +530,42 @@ def anomaly_insights(s, records):
     for le in s["label_evaluation"]:
         out.append(f"Reference check against '{le['column']}': {le['positive_flagged']} of {le['labelled_positive']} labelled records "
                    f"({le['recall_pct']}%) were among the flagged records. The label was not used for training.")
+    if s.get("stability"):
+        st = s["stability"]
+        out.append(f"Stability check: {st['method']} = {st['score']} ({st['interpretation']}).")
     if s.get("sampling_note"):
         out.append(s["sampling_note"])
     return out
 
 
-# ---------- K-Means ----------
+def _fit_clusters(Xs, algorithm, k, p, seed=42):
+    if algorithm == "kmeans":
+        return KMeans(n_clusters=k, n_init=10, random_state=seed).fit(Xs).labels_ + 1, None
+    if algorithm == "gmm":
+        g = GaussianMixture(n_components=k, covariance_type=p.get("covariance_type", "full"), random_state=seed, reg_covar=1e-4).fit(Xs)
+        return g.predict(Xs) + 1, g
+    return DBSCAN(eps=p["eps"], min_samples=int(p.get("min_samples", 5)), n_jobs=-1).fit(Xs).labels_ + 1, None
+
+
 def run_kmeans(df, types, features=None, k=None):
+    return run_clustering(df, types, features, k, "kmeans", {})
+
+
+def run_clustering(df, types, features=None, k=None, algorithm="kmeans", params=None):
+    p = dict(params or {})
     if len(df) < 10:
         raise DataError("At least 10 records are needed to discover patterns.")
     work, note = _sample(df)
+    if algorithm == "dbscan" and len(work) > DBSCAN_CAP:
+        work = work.sample(DBSCAN_CAP, random_state=42).sort_index()
     num, cat = _resolve_features(work, types, features)
     X, xn = _matrix(work, num, cat)
+    notes = suitability(len(work), X.shape[1], algorithm, p)
+    if algorithm == "gmm" and not p.get("covariance_type"):
+        p["covariance_type"] = "full" if X.shape[1] <= 12 else "diag"
+        notes.append(f"Covariance type '{p['covariance_type']}' was chosen automatically for {X.shape[1]} features.")
+    if algorithm == "dbscan" and not p.get("min_samples"):
+        p["min_samples"] = max(10, 2 * X.shape[1])
     Xs = StandardScaler().fit_transform(X.values)
     Xs = np.clip(np.nan_to_num(Xs), -4, 4)
     rng = np.random.RandomState(42)
@@ -457,22 +574,40 @@ def run_kmeans(df, types, features=None, k=None):
     if max_k < 2:
         raise DataError("The records are too similar to split into groups.")
     elbow = []
-    for kk in range(2, min(8, max_k) + 1):
-        km = KMeans(n_clusters=kk, n_init=3, random_state=42).fit(Xs[sidx])
-        sil = silhouette_score(Xs[sidx], km.labels_) if len(set(km.labels_)) > 1 else 0
-        elbow.append({"k": kk, "inertia": round(float(km.inertia_), 2), "silhouette": round(float(sil), 4)})
-    auto = k is None
+    if algorithm != "dbscan":
+        for kk in range(2, min(8, max_k) + 1):
+            if algorithm == "kmeans":
+                km = KMeans(n_clusters=kk, n_init=3, random_state=42).fit(Xs[sidx])
+                lab, extra = km.labels_, {"inertia": round(float(km.inertia_), 2)}
+            else:
+                g = GaussianMixture(n_components=kk, covariance_type=p.get("covariance_type", "full"), random_state=42, reg_covar=1e-4).fit(Xs[sidx])
+                lab, extra = g.predict(Xs[sidx]), {"bic": round(float(g.bic(Xs[sidx])), 1)}
+            sil = silhouette_score(Xs[sidx], lab) if len(set(lab)) > 1 else 0
+            elbow.append({"k": kk, **extra, "silhouette": round(float(sil), 4)})
+    else:
+        ms = int(p.get("min_samples", 5))
+        if not p.get("eps"):
+            d, _ = NearestNeighbors(n_neighbors=min(ms, len(sidx) - 1)).fit(Xs[sidx]).kneighbors(Xs[sidx])
+            p["eps"] = round(float(np.quantile(d[:, -1], 0.95)), 4) or 0.5
+            notes.append(f"eps was chosen automatically ({p['eps']}) from the 95th percentile of {ms}-nearest-neighbour distances.")
+    auto = k is None and algorithm != "dbscan"
     if auto:
         k = max(elbow, key=lambda e: e["silhouette"])["k"]
-    k = int(min(max(k, 2), max_k))
-    km = KMeans(n_clusters=k, n_init=10, random_state=42).fit(Xs)
-    labels = km.labels_ + 1
-    sil = float(silhouette_score(Xs[sidx], km.labels_[sidx])) if len(set(km.labels_[sidx])) > 1 else 0.0
+    k = int(min(max(k or 2, 2), max_k))
+    labels, gmm = _fit_clusters(Xs, algorithm, k, p)
+    if algorithm == "dbscan":
+        k = len(set(labels) - {0})
+        if k == 0:
+            raise DataError("DBSCAN found no dense groups – every record was treated as noise. Increase 'eps' or lower 'min_samples'.")
+        if k > 60:
+            raise DataError(f"DBSCAN produced {k} tiny clusters. Increase 'eps' or 'min_samples' for meaningful groups.")
+    ok = labels[sidx] != 0
+    sil = float(silhouette_score(Xs[sidx][ok], labels[sidx][ok])) if len(set(labels[sidx][ok])) > 1 else 0.0
     pcs = PCA(n_components=2, random_state=42).fit_transform(Xs) if Xs.shape[1] >= 2 else np.c_[Xs[:, 0], np.zeros(len(Xs))]
 
     overall_mean, overall_std = xn.mean(), xn.std().replace(0, np.nan)
     profiles = []
-    for c in range(1, k + 1):
+    for c in sorted(set(labels.tolist())):
         m = labels == c
         means = xn[m].mean()
         z = ((means - overall_mean) / overall_std).fillna(0)
@@ -490,18 +625,53 @@ def run_kmeans(df, types, features=None, k=None):
                          "traits": traits, "means": {f: clean_value(means[f]) for f in num[:15]},
                          "z_means": {f: round(float(z[f]), 3) for f in num[:15]},
                          "category_modes": cat_mode})
+    for pr in profiles:
+        if pr["cluster"] == 0:
+            pr["description"] = pr["description"].replace("Cluster 0 groups", "Noise: DBSCAN left", 1).replace(" with ", " sparse records with ", 1)
+    extra = {}
+    if gmm is not None:
+        proba = gmm.predict_proba(Xs).max(axis=1)
+        extra = {"mean_assignment_confidence": round(float(proba.mean()), 4), "bic": round(float(gmm.bic(Xs[sidx])), 1),
+                 "uncertain_records": int((proba < 0.6).sum())}
+    if algorithm == "dbscan":
+        extra = {"noise_records": int((labels == 0).sum()), "noise_pct": round(float((labels == 0).mean() * 100), 2),
+                 "eps": p["eps"], "min_samples": int(p.get("min_samples", 5))}
+    a, b, common = _stability_pairs(len(Xs))
+    stability = None
+    if len(common) >= 30 and len(set(labels)) > 1:
+        la = dict(zip(a, _fit_clusters(Xs[a], algorithm, k, p, seed=1)[0]))
+        lb = dict(zip(b, _fit_clusters(Xs[b], algorithm, k, p, seed=2)[0]))
+        ari = adjusted_rand_score([la[i] for i in common], [lb[i] for i in common])
+        stability = {"method": "Adjusted Rand Index between clusterings of two independent 80% subsamples", "score": round(float(ari), 3),
+                     "interpretation": "stable" if ari >= 0.7 else "moderately stable" if ari >= 0.4 else "unstable – treat groups as tentative"}
+    label_eval = []
+    for c, t in types.items():
+        if c.lower().replace(" ", "") in LABEL_NAMES and t == "numeric" and c not in num and set(work[c].dropna().unique()) <= {0, 1}:
+            y = work[c].fillna(0).values.astype(int)
+            label_eval.append({"column": c, "ari": round(float(adjusted_rand_score(y, labels)), 4),
+                               "nmi": round(float(normalized_mutual_info_score(y, labels)), 4),
+                               "label_rate_by_cluster": [{"cluster": int(cl), "rate_pct": round(float(y[labels == cl].mean() * 100), 2)}
+                                                         for cl in sorted(set(labels.tolist()))]})
     records = [{"record_index": int(ridx), "record_reference": f"Row {int(ridx) + 1}", "cluster_label": int(labels[i]),
                 "pc1": round(float(pcs[i, 0]), 4), "pc2": round(float(pcs[i, 1]), 4)} for i, ridx in enumerate(work.index)]
-    summary = {"total_records": len(work), "k": k, "auto_k": auto, "features": num, "categorical_features": cat,
-               "silhouette": round(sil, 4), "inertia": round(float(km.inertia_), 2), "elbow": elbow,
+    summary = {"total_records": len(work), "k": k, "auto_k": auto, "algorithm": algorithm, "algorithm_name": ALGO_NAMES[algorithm],
+               "parameters_used": {kk: vv for kk, vv in p.items()}, "suitability_notes": notes, "stability": stability,
+               "label_evaluation": label_eval, **extra, "features": num, "categorical_features": cat,
+               "silhouette": round(sil, 4), "elbow": elbow,
                "profiles": profiles, "missing_strategy": MISSING_STRATEGY + " Features are standardised and extreme values capped at ±4 standard deviations so single outliers don't form their own cluster.",
                "sampling_note": note, "overall_means": {f: clean_value(overall_mean[f]) for f in num[:15]}}
     biggest = max(profiles, key=lambda p: p["size"])
-    ins = [f"{k} distinct groups were found{' (chosen automatically by silhouette score)' if auto else ''}. "
+    ins = [f"{ALGO_NAMES[algorithm]}: {k} distinct groups were found{' (chosen automatically by silhouette score)' if auto else ''}. "
            f"The largest, Cluster {biggest['cluster']}, holds {biggest['pct']}% of records."]
     ins += [p["description"] for p in profiles]
     ins.append(f"Separation quality (silhouette) is {sil:.2f} – " +
                ("groups are well separated." if sil >= 0.5 else "groups are moderately separated." if sil >= 0.25 else "groups overlap considerably; treat them as loose tendencies."))
+    if summary.get("noise_records") is not None:
+        ins.append(f"{summary['noise_records']:,} records ({summary['noise_pct']}%) did not belong to any dense group and were marked as noise.")
+    if summary.get("mean_assignment_confidence") is not None:
+        ins.append(f"Average cluster-membership probability is {summary['mean_assignment_confidence']:.2f}; {summary['uncertain_records']:,} records sit between clusters (probability < 0.6).")
+    if stability:
+        ins.append(f"Stability check: {stability['method']} = {stability['score']} ({stability['interpretation']}).")
     if note:
         ins.append(note)
     summary["insights"] = ins

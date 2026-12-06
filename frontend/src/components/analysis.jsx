@@ -108,7 +108,7 @@ export function RunHistory({ runs, run, onSelect, testId }) {
   return (
     <Select value={run?.id} onValueChange={onSelect}>
       <SelectTrigger data-testid={testId} className="w-full border-[#1e2f52] bg-[#0a1324] sm:w-64"><SelectValue placeholder="Previous runs" /></SelectTrigger>
-      <SelectContent className="bg-[#0a1324]">{runs.map((r) => <SelectItem key={r.id} value={r.id}>{fmtDate(r.started_at)} · {r.status}</SelectItem>)}</SelectContent>
+      <SelectContent className="bg-[#0a1324]">{runs.map((r) => <SelectItem key={r.id} value={r.id}>{r.algorithm} · {fmtDate(r.started_at)} · {r.status}</SelectItem>)}</SelectContent>
     </Select>
   );
 }
@@ -175,6 +175,63 @@ export function InsightsPanel({ run, onAi }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+export const ANOMALY_ALGOS = [
+  ["iforest", "Isolation Forest", "Isolates records with random splits. Fast, works well on many features."],
+  ["lof", "Local Outlier Factor", "Compares each record's local density with its neighbours. Good for clustered data."],
+  ["ocsvm", "One-Class SVM", "Learns a boundary around normal data. Good for smooth, moderate-size datasets."],
+];
+export const CLUSTER_ALGOS = [
+  ["kmeans", "K-Means", "Spherical groups of similar size. Fast and easy to interpret."],
+  ["dbscan", "DBSCAN", "Finds dense groups of any shape and marks sparse records as noise."],
+  ["gmm", "Gaussian Mixture", "Soft, overlapping groups with membership probabilities."],
+];
+
+export function AlgorithmPicker({ options, value, onChange, testPrefix }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Algorithm">
+      {options.map(([k, name, desc]) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} data-testid={`${testPrefix}-algo-${k}`} onClick={() => onChange(k)}
+          className={`rounded-lg border p-3 text-left transition-colors ${value === k ? "border-blue-500 bg-blue-600/10" : "border-[#1e2f52] hover:border-[#2d4474]"}`}>
+          <p className="text-sm font-semibold text-white">{name}</p>
+          <p className="mt-1 text-xs text-slate-400">{desc}</p>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const NumField = ({ label, value, onChange, min, max, step = 1, testId, placeholder, hint }) => (
+  <label className="grid gap-1 text-xs text-slate-400">{label}
+    <input data-testid={testId} type="number" min={min} max={max} step={step} value={value ?? ""} placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+      className="h-9 rounded-md border border-[#1e2f52] bg-[#050b14] px-3 font-mono text-sm text-white" />
+    {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+  </label>
+);
+
+export const ChoiceField = ({ label, value, onChange, options, testId }) => (
+  <label className="grid gap-1 text-xs text-slate-400">{label}
+    <Select value={value || "auto"} onValueChange={(v) => onChange(v === "auto" ? null : v)}>
+      <SelectTrigger data-testid={testId} className="h-9 bg-[#050b14]"><SelectValue /></SelectTrigger>
+      <SelectContent className="bg-[#0a1324]">{options.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+    </Select>
+  </label>
+);
+
+export function RunMeta({ s }) {
+  return (
+    <div className="space-y-3" data-testid="run-meta">
+      <div className="flex flex-wrap gap-2 text-xs">
+        <span className="rounded-full border border-sky-500/40 px-2.5 py-0.5 text-sky-300">{s.algorithm_name || "Isolation Forest"}</span>
+        {s.execution_seconds != null && <span className="rounded-full border border-[#1e2f52] px-2.5 py-0.5 font-mono text-slate-300" data-testid="run-exec-time">{s.execution_seconds}s execution</span>}
+        {s.stability && <span className="rounded-full border border-emerald-500/40 px-2.5 py-0.5 text-emerald-300" data-testid="run-stability">stability {s.stability.score} · {s.stability.interpretation}</span>}
+      </div>
+      {s.stability && <p className="text-xs text-slate-500">{s.stability.method}. Used instead of accuracy when no verified labels exist.</p>}
+      {(s.suitability_notes || []).map((n) => <p key={n} className="flex gap-2 text-xs text-amber-200"><Info className="mt-0.5 h-3 w-3 shrink-0" />{n}</p>)}
     </div>
   );
 }

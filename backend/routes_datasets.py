@@ -139,6 +139,8 @@ async def delete_dataset(dataset_id: str, user: dict = Depends(current_user)):
     await db.anomaly_results.delete_many({"analysis_run_id": {"$in": run_ids}})
     await db.cluster_results.delete_many({"analysis_run_id": {"$in": run_ids}})
     await db.analysis_runs.delete_many({"dataset_id": dataset_id, "user_id": uid})
+    await db.investigations.delete_many({"dataset_id": dataset_id, "user_id": uid})
+    await db.schedules.delete_many({"dataset_id": dataset_id, "user_id": uid})
     await db.reports.update_many({"dataset_id": dataset_id, "user_id": uid}, {"$set": {"is_deleted": True}})
     await db.datasets.update_one({"id": dataset_id, "user_id": uid}, {"$set": {"is_deleted": True, "upload_status": "deleted"}})
     frame_cache.drop(dataset_id)

@@ -16,6 +16,7 @@ import Analytics from "@/pages/dashboard/Analytics";
 import Reports from "@/pages/dashboard/Reports";
 import Profile from "@/pages/dashboard/Profile";
 import Settings from "@/pages/dashboard/Settings";
+import Compare from "@/pages/dashboard/Compare";
 
 const Protected = ({ children }) => (
   <>
@@ -40,6 +41,7 @@ function App() {
             <Route path="anomaly" element={<Anomaly />} />
             <Route path="patterns" element={<Patterns />} />
             <Route path="analytics" element={<Analytics />} />
+            <Route path="compare" element={<Compare />} />
             <Route path="reports" element={<Reports />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings" element={<Settings />} />

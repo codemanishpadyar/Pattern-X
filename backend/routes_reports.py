@@ -72,7 +72,7 @@ def build_pdf(ctx):
     el += [P("• " + i, small) for i in q["issues"][:8]]
     if a:
         s = a["summary"]
-        el += [P("Anomaly detection (Isolation Forest)", h2),
+        el += [P(f"Anomaly detection ({a['algorithm']})", h2),
                P(f"Analysed {s['total_records']:,} records on {a['completed_at'][:16].replace('T', ' ')} using {len(s['features'])} numeric "
                  f"and {len(s['categorical_features'])} categorical features (expected anomaly share {s['contamination']})."),
                _table([["Normal", "Requires Investigation", "Anomaly Detected", "Anomaly %"],
@@ -92,7 +92,7 @@ def build_pdf(ctx):
         el += [P("Top flagged records", h2), _table(rows, [2 * cm, 1.5 * cm, 3.2 * cm, 10.3 * cm])]
     if c:
         s = c["summary"]
-        el += [P("Pattern discovery (K-Means)", h2),
+        el += [P(f"Pattern discovery ({c['algorithm']})", h2),
                P(f"{s['k']} clusters over {s['total_records']:,} records · silhouette {s['silhouette']}.")]
         el.append(_chart(lambda ax: (ax.bar([f"Cluster {p['cluster']}" for p in s["profiles"]], [p["size"] for p in s["profiles"]], color="#6366f1"),
                                      ax.set_title("Records per cluster", fontsize=9), ax.tick_params(labelsize=7))))
@@ -114,10 +114,10 @@ def _frames(ctx):
                ("Duplicate rows", q["duplicate_rows"])]
     if a:
         s = a["summary"]
-        summary += [("Anomaly analysis date", a["completed_at"]), ("Records analysed", s["total_records"]), ("Normal", s["normal"]),
+        summary += [("Anomaly algorithm", a["algorithm"]), ("Execution seconds", s.get("execution_seconds")), ("Anomaly analysis date", a["completed_at"]), ("Records analysed", s["total_records"]), ("Normal", s["normal"]),
                     ("Requires Investigation", s["investigate"]), ("Anomaly Detected", s["anomalies"]), ("Anomaly %", s["anomaly_pct"])]
     if c:
-        summary += [("Clusters", c["summary"]["k"]), ("Silhouette", c["summary"]["silhouette"])]
+        summary += [("Clustering algorithm", c["algorithm"]), ("Clusters", c["summary"]["k"]), ("Silhouette", c["summary"]["silhouette"])]
     frames = {"Summary": pd.DataFrame(summary, columns=["Metric", "Value"]),
               "Data Quality": pd.DataFrame([{"Column": x["name"], "Type": x["type"], "Missing": x["missing"], "Missing %": x["missing_pct"],
                                              "Unique": x["unique"]} for x in ds["columns"]]),

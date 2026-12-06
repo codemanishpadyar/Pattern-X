@@ -48,7 +48,8 @@ export const StatusDonut = ({ data, height = 260 }) => (
 export const ClusterScatter = ({ points, colorBy = "cluster", height = 300 }) => {
   const groups = {};
   points.forEach((p) => {
-    const key = colorBy === "status" ? p.status : `Cluster ${p.cluster ?? p.cluster_label}`;
+    const c = p.cluster ?? p.cluster_label;
+    const key = colorBy === "status" ? p.status : c === 0 ? "Noise" : `Cluster ${c}`;
     (groups[key] = groups[key] || []).push({ x: p.pc1, y: p.pc2 });
   });
   const keys = Object.keys(groups).sort();
@@ -69,7 +70,7 @@ export const ClusterScatter = ({ points, colorBy = "cluster", height = 300 }) =>
 
 export const ClusterBars = ({ profiles, height = 260 }) => (
   <ResponsiveContainer width="100%" height={height}>
-    <BarChart data={profiles.map((p) => ({ name: `Cluster ${p.cluster}`, records: p.size }))} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
+    <BarChart data={profiles.map((p) => ({ name: p.cluster === 0 ? "Noise" : `Cluster ${p.cluster}`, records: p.size }))} margin={{ top: 5, right: 5, left: -10, bottom: 0 }}>
       <CartesianGrid vertical={false} />
       <XAxis dataKey="name" tick={{ fontSize: 11 }} />
       <YAxis tick={{ fontSize: 10 }} />

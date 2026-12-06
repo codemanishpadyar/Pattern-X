@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, Link } from "react-router-dom";
 import { useClerk, useUser, UserButton } from "@clerk/react";
-import { LayoutDashboard, Upload, Table2, ScanSearch, Network, BarChart3, FileText, User, Settings, LogOut, Menu } from "lucide-react";
+import { LayoutDashboard, Upload, Table2, ScanSearch, Network, BarChart3, FileText, User, Settings, LogOut, Menu, GitCompare } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApi, useFetch } from "@/lib/api";
@@ -9,7 +9,7 @@ import { Logo } from "@/components/common";
 
 const NAV = [
   ["", "Overview", LayoutDashboard], ["upload", "Upload Dataset", Upload], ["explorer", "Data Explorer", Table2],
-  ["anomaly", "Anomaly Detection", ScanSearch], ["patterns", "Pattern Discovery", Network], ["analytics", "Analytics", BarChart3],
+  ["anomaly", "Anomaly Detection", ScanSearch], ["patterns", "Pattern Discovery", Network], ["analytics", "Analytics", BarChart3], ["compare", "Compare Algorithms", GitCompare],
   ["reports", "Reports", FileText], ["profile", "Profile", User], ["settings", "Settings", Settings],
 ];
 

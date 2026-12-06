@@ -268,6 +268,8 @@ class ContactIn(BaseModel):
 @router.post("/contact", status_code=201, dependencies=[Depends(rate_limit("contact", 5))])
 async def contact(body: ContactIn):
     await db.contact_messages.insert_one({**body.model_dump(), "created_at": now_iso()})
+    from routes_extra import _spawn, notify_contact
+    _spawn(notify_contact(body.model_dump()))
     return {"ok": True, "message": "Thanks! Your message has been received."}
 
 
