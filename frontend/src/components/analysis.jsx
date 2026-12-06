@@ -1,0 +1,180 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Loader2, Play, Sparkles, Info, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useApi, useFetch, errMsg, fmtDate } from "@/lib/api";
+import { ErrorState, Loading } from "@/components/common";
+
+export function useRunner(kind, datasetId) {
+  const api = useApi();
+  const [runs, setRuns] = useState([]);
+  const [run, setRun] = useState(null);
+  const [state, setState] = useState({ loading: true, error: null, starting: false });
+  const timer = useRef(null);
+
+  const fetchRun = useCallback(async (id) => {
+    const { data } = await api.get(`/analysis/${id}`);
+    setRun(data);
+    return data;
+  }, [api]);
+
+  const poll = useCallback((id) => {
+    clearTimeout(timer.current);
+    const tick = async () => {
+      try {
+        const r = await fetchRun(id);
+        if (r.status === "queued" || r.status === "running") timer.current = setTimeout(tick, 1500);
+        else {
+          if (r.status === "completed") toast.success(`${r.algorithm} finished on "${r.dataset_name}".`);
+          else toast.error(r.error || "Analysis failed.");
+          loadList(false);
+        }
+      } catch (e) {
+        timer.current = setTimeout(tick, 4000);
+      }
+    };
+    tick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchRun]);
+
+  const loadList = useCallback(async (pick = true) => {
+    if (!datasetId) return;
+    try {
+      const { data } = await api.get(`/analysis?dataset_id=${datasetId}&analysis_type=${kind}`);
+      setRuns(data);
+      if (pick) {
+        const active = data.find((r) => r.status === "queued" || r.status === "running");
+        const target = active || data.find((r) => r.status === "completed") || data[0];
+        if (target) { await fetchRun(target.id); if (active) poll(active.id); } else setRun(null);
+      }
+      setState((s) => ({ ...s, loading: false, error: null }));
+    } catch (e) {
+      setState((s) => ({ ...s, loading: false, error: errMsg(e) }));
+    }
+  }, [api, datasetId, kind, fetchRun, poll]);
+
+  useEffect(() => { setRun(null); setState({ loading: true, error: null, starting: false }); loadList(); return () => clearTimeout(timer.current); }, [loadList]);
+
+  const start = async (path, body) => {
+    setState((s) => ({ ...s, starting: true }));
+    try {
+      const { data } = await api.post(path, body);
+      setRun(data);
+      toast.info("Analysis started – you can keep working while it runs.");
+      poll(data.id);
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setState((s) => ({ ...s, starting: false }));
+    }
+  };
+  const select = async (id) => { try { const r = await fetchRun(id); if (r.status === "running" || r.status === "queued") poll(id); } catch (e) { toast.error(errMsg(e)); } };
+  return { runs, run, ...state, start, select, reload: () => loadList(true), setRun };
+}
+
+export function FeaturePicker({ datasetId, value, onChange }) {
+  const f = useFetch(`/datasets/${datasetId}/features`);
+  useEffect(() => { if (f.data) onChange(f.data.features.filter((x) => x.default).map((x) => x.name)); /* eslint-disable-next-line */ }, [f.data]);
+  if (f.loading) return <Loading label="Detecting usable features…" />;
+  if (f.error) return <ErrorState message={f.error} onRetry={f.reload} />;
+  const toggle = (n) => onChange(value.includes(n) ? value.filter((x) => x !== n) : [...value, n]);
+  return (
+    <div data-testid="feature-picker">
+      <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
+        <span>{value.length} feature(s) selected</span>
+        <span className="flex gap-3">
+          <button className="text-sky-400 hover:underline" data-testid="features-default" onClick={() => onChange(f.data.features.filter((x) => x.default).map((x) => x.name))}>Recommended</button>
+          <button className="text-sky-400 hover:underline" data-testid="features-all" onClick={() => onChange(f.data.features.filter((x) => x.eligible).map((x) => x.name))}>All eligible</button>
+        </span>
+      </div>
+      <div className="grid max-h-60 gap-1 overflow-y-auto rounded-lg border border-[#16223b] bg-[#050b14]/60 p-2 sm:grid-cols-2">
+        {f.data.features.map((x) => (
+          <label key={x.name} title={x.reason} className={`flex items-start gap-2 rounded-md p-2 text-sm ${x.eligible ? "cursor-pointer hover:bg-[#0f1c35]" : "opacity-50"}`}>
+            <Checkbox data-testid={`feature-${x.name}`} disabled={!x.eligible} checked={value.includes(x.name)} onCheckedChange={() => toggle(x.name)} className="mt-0.5" />
+            <span className="min-w-0"><span className="block truncate text-slate-200">{x.name}</span><span className="block truncate text-[11px] text-slate-500">{x.reason}</span></span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function RunHistory({ runs, run, onSelect, testId }) {
+  if (runs.length < 2) return null;
+  return (
+    <Select value={run?.id} onValueChange={onSelect}>
+      <SelectTrigger data-testid={testId} className="w-full border-[#1e2f52] bg-[#0a1324] sm:w-64"><SelectValue placeholder="Previous runs" /></SelectTrigger>
+      <SelectContent className="bg-[#0a1324]">{runs.map((r) => <SelectItem key={r.id} value={r.id}>{fmtDate(r.started_at)} · {r.status}</SelectItem>)}</SelectContent>
+    </Select>
+  );
+}
+
+export function RunStatus({ run }) {
+  if (!run || run.status === "completed") return null;
+  if (run.status === "failed") return <div data-testid="run-failed" role="alert" className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200">Analysis failed: {run.error}</div>;
+  return (
+    <div data-testid="run-progress" className="px-card flex flex-col gap-3 p-5">
+      <div className="flex items-center gap-2 text-sm text-slate-300"><Loader2 className="h-4 w-4 animate-spin text-sky-400" />{run.algorithm} is {run.status}…</div>
+      <Progress value={run.progress || 10} className="h-2" />
+    </div>
+  );
+}
+
+export const RunButton = ({ onClick, busy, disabled, testId, label }) => (
+  <Button data-testid={testId} onClick={onClick} disabled={busy || disabled} className="bg-blue-600 hover:bg-blue-700">
+    {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}{label}
+  </Button>
+);
+
+export function InsightsPanel({ run, onAi }) {
+  const api = useApi();
+  const me = useFetch("/auth/me");
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const generate = async () => {
+    setAsk(false); setBusy(true);
+    try { const { data } = await api.post(`/analysis/${run.id}/ai-insights`, { consent: true }); onAi(data); toast.success("AI explanation generated."); }
+    catch (e) { toast.error(errMsg(e)); }
+    finally { setBusy(false); }
+  };
+  const click = () => (me.data?.settings?.ai_insights_consent ? generate() : setAsk(true));
+  return (
+    <div className="px-card p-5" data-testid="insights-panel">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-semibold text-white"><ShieldCheck className="h-4 w-4 text-emerald-400" />Statistical insights</h3>
+        <span className="rounded-full border border-emerald-500/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-300">Verified from results</span>
+      </div>
+      <ul className="space-y-2.5 text-sm text-slate-300">{run.summary.insights.map((t) => <li key={t} className="border-l-2 border-sky-500 pl-3">{t}</li>)}</ul>
+      <div className="mt-5 border-t border-[#16223b] pt-4">
+        {run.ai_insights ? (
+          <div data-testid="ai-insights">
+            <div className="mb-2 flex items-center gap-2"><Sparkles className="h-4 w-4 text-indigo-300" /><span className="text-sm font-medium text-white">AI-generated explanation</span>
+              <span className="rounded-full border border-indigo-500/40 px-2 py-0.5 text-[10px] uppercase tracking-wider text-indigo-300">AI · {run.ai_insights.model}</span></div>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-300">{run.ai_insights.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
+            <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-500"><Info className="h-3 w-3" />AI wording may be imperfect – rely on the verified statistics above.</p>
+          </div>
+        ) : (
+          <Button data-testid="ai-insights-btn" variant="outline" size="sm" className="border-indigo-500/40 bg-transparent text-indigo-200 hover:bg-indigo-950/40" disabled={busy} onClick={click}>
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}Explain with AI (optional)
+          </Button>
+        )}
+      </div>
+      <AlertDialog open={ask} onOpenChange={setAsk}>
+        <AlertDialogContent className="border-[#1e2f52] bg-[#0a1324]" data-testid="ai-consent-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send summary to an AI service?</AlertDialogTitle>
+            <AlertDialogDescription>Only aggregated numbers (counts, feature names, average deviations, cluster sizes) are sent to an external AI model to write a plain-language explanation. No raw records leave PatternX.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="ai-consent-cancel">Cancel</AlertDialogCancel>
+            <AlertDialogAction data-testid="ai-consent-accept" className="bg-indigo-600 hover:bg-indigo-700" onClick={generate}>I agree, generate</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

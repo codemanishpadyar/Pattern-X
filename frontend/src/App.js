@@ -1,56 +1,54 @@
-import { useEffect } from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Show, SignIn, SignUp } from "@clerk/react";
+import { Toaster } from "@/components/ui/sonner";
+import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
+import Landing from "@/pages/Landing";
+import Demo from "@/pages/Demo";
+import AuthShell from "@/pages/AuthShell";
+import DashboardLayout from "@/pages/dashboard/Layout";
+import Overview from "@/pages/dashboard/Overview";
+import Upload from "@/pages/dashboard/Upload";
+import Explorer from "@/pages/dashboard/Explorer";
+import Anomaly from "@/pages/dashboard/Anomaly";
+import Patterns from "@/pages/dashboard/Patterns";
+import Analytics from "@/pages/dashboard/Analytics";
+import Reports from "@/pages/dashboard/Reports";
+import Profile from "@/pages/dashboard/Profile";
+import Settings from "@/pages/dashboard/Settings";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    // The marker attribute below lets the platform probe detect the stock splash — remove it with this page
-    <div data-emergent-splash>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+const Protected = ({ children }) => (
+  <>
+    <Show when="signed-in">{children}</Show>
+    <Show when="signed-out"><Navigate to="/sign-in" replace /></Show>
+  </>
+);
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
+    <BrowserRouter>
+      <ClerkAuthProvider>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/demo" element={<Demo />} />
+          <Route path="/sign-in/*" element={<AuthShell><SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" withSignUp fallbackRedirectUrl="/dashboard" /></AuthShell>} />
+          <Route path="/sign-up/*" element={<AuthShell><SignUp routing="path" path="/sign-up" signInUrl="/sign-in" fallbackRedirectUrl="/dashboard" /></AuthShell>} />
+          <Route path="/dashboard" element={<Protected><DashboardLayout /></Protected>}>
+            <Route index element={<Overview />} />
+            <Route path="upload" element={<Upload />} />
+            <Route path="explorer" element={<Explorer />} />
+            <Route path="anomaly" element={<Anomaly />} />
+            <Route path="patterns" element={<Patterns />} />
+            <Route path="analytics" element={<Analytics />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="settings" element={<Settings />} />
           </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </div>
+        <Toaster theme="dark" position="top-right" richColors />
+      </ClerkAuthProvider>
+    </BrowserRouter>
   );
 }
 

@@ -1,0 +1,197 @@
+{
+  "project_name": "PatternX",
+  "tagline": "Discover Invisible Patterns",
+  "archetype": "The Performance Pro & High-Contrast Precision Navy (Archetype 2 & 4 Hybrid)",
+  "design_philosophy": "Functional clarity first. Professional deep navy, energetic electric blue, crisp white data points, and deliberate high-contrast surfaces. Turn complex multivariate data into actionable discovery without visual noise or gratuitous decoration.",
+  "theme_strategy": {
+    "default_theme": "dark",
+    "mode": "dark_primary_with_light_contrast_balance",
+    "theme_palette_description": "Obsidian & Deep Navy background layers (#050b14, #0a1324, #0f1c35), vibrant primary electric blue (#2563eb / #38bdf8), crisp text contrast (white #ffffff, muted slate #94a3b8), with clear semantic status badges."
+  },
+  "typography": {
+    "font_family_headings": "Plus Jakarta Sans, -apple-system, BlinkMacSystemFont, sans-serif",
+    "font_family_body": "Inter, system-ui, -apple-system, sans-serif",
+    "font_family_mono": "JetBrains Mono, ui-monospace, Menlo, Monaco, Consolas, monospace",
+    "hierarchy_rules": {
+      "hero_h1": "text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight",
+      "section_h2": "text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white leading-snug",
+      "subsection_h3": "text-xl sm:text-2xl font-semibold tracking-tight text-slate-100",
+      "card_title_h4": "text-base sm:text-lg font-semibold text-white tracking-normal",
+      "eyebrow_label": "text-xs font-semibold uppercase tracking-[0.2em] text-blue-400",
+      "body_lead": "text-lg sm:text-xl text-slate-300 font-normal leading-relaxed",
+      "body_regular": "text-sm sm:text-base text-slate-300 font-normal leading-normal",
+      "body_muted": "text-xs sm:text-sm text-slate-400 font-normal",
+      "table_data_mono": "font-mono text-xs sm:text-sm text-slate-200 tracking-tight"
+    },
+    "guidelines": "Never exceed text-6xl for hero headings. Use high optical contrast. Numbers, metrics, anomaly scores, and IDs should use monospace font styling for instant scannability."
+  },
+  "colors": {
+    "base_backgrounds": {
+      "app_canvas": "#050b14",
+      "navy_dark_surface": "#0a1324",
+      "navy_elevated_card": "#0f1c35",
+      "navy_card_hover": "#162544",
+      "navy_border": "#1e2f52",
+      "navy_border_subtle": "#16223b"
+    },
+    "accents_and_primary": {
+      "primary_blue": "#2563eb",
+      "primary_blue_hover": "#1d4ed8",
+      "sky_accent": "#38bdf8",
+      "cyan_discovery": "#06b6d4",
+      "indigo_pattern": "#6366f1"
+    },
+    "text": {
+      "primary_white": "#ffffff",
+      "secondary_slate": "#cbd5e1",
+      "muted_slate": "#94a3b8",
+      "faint_slate": "#64748b"
+    },
+    "status_indicators": {
+      "normal": {
+        "label": "Normal",
+        "badge_bg": "bg-emerald-950/70 border-emerald-500/40 text-emerald-400",
+        "dot": "bg-emerald-400",
+        "description": "Baseline operational data conforming to standard statistical distribution"
+      },
+      "anomaly_detected": {
+        "label": "Anomaly Detected",
+        "badge_bg": "bg-rose-950/70 border-rose-500/40 text-rose-300",
+        "dot": "bg-rose-400",
+        "description": "High isolation score deviant behavior (Explicit rule: Never label as fraud)"
+      },
+      "requires_investigation": {
+        "label": "Requires Investigation",
+        "badge_bg": "bg-amber-950/70 border-amber-500/40 text-amber-300",
+        "dot": "bg-amber-400",
+        "description": "Borderline anomalies or cluster outliers needing analyst review"
+      }
+    },
+    "charts_palette": {
+      "series_primary": "#38bdf8",
+      "series_secondary": "#818cf8",
+      "series_tertiary": "#34d399",
+      "series_warning": "#fbbf24",
+      "series_anomaly": "#f43f5e",
+      "grid_line": "#1e293b",
+      "tooltip_bg": "#0a1324",
+      "tooltip_border": "#334155"
+    }
+  },
+  "layout_and_grids": {
+    "landing_page_layout": {
+      "structure": "Single-page responsive marketing layout with sticky glassmorphic navigation header, 10 distinct sections, and full-bleed high-contrast dark navy footer.",
+      "sections_sequence": [
+        "Header Navigation (Logo, Nav Links, Sign In / Demo CTAs)",
+        "Hero Section with headline 'Discover the Patterns Hidden in Your Data.', subtitle, primary CTAs, and interactive Hero Analytics Illustration preview",
+        "About PatternX (The mission to unlock dark data & multi-dimensional anomaly detection)",
+        "Key Features (Tetris bento grid: Isolation Forest Engine, K-Means Clustering, Realtime Stream Ingestion, Dynamic Quality Scoring)",
+        "How It Works (3-step visual pipeline: Upload & Profiling -> Unsupervised ML Discovery -> Actionable Explanations)",
+        "ML Capabilities (Detailed architecture breakdown: Isolation Forest, PCA/t-SNE projections, K-Means elbow analysis, distribution shifts)",
+        "Benefits (Business ROI: 10x faster root cause discovery, 0 false alarm fatigue, audit-ready data defense)",
+        "Sample Interactive Dashboard Preview (Interactive live preview switcher showing Anomaly Scatter, Trend Line, and Cluster breakdown)",
+        "FAQ (Accordion-based technical & security answers)",
+        "Contact & Enterprise Consultation (Form with Shadcn inputs, validation, and direct email triggers)",
+        "Footer (Navy structural footer with category links, compliance badges, and status indicator)"
+      ]
+    },
+    "dashboard_layout": {
+      "structure": "Sidebar + Header + Dynamic Main Content area with persistent responsive rail.",
+      "sidebar_width": "w-64 (desktop), collapsible to w-20 or mobile slide-over sheet drawer",
+      "views": [
+        "overview",
+        "upload",
+        "explorer",
+        "anomaly",
+        "pattern",
+        "analytics",
+        "reports",
+        "profile",
+        "settings"
+      ],
+      "bento_spacing": "gap-4 sm:gap-6",
+      "card_style": "bg-[#0a1324] border border-[#1e2f52] rounded-xl p-5 sm:p-6 shadow-sm hover:border-[#2d4474] transition-colors"
+    }
+  },
+  "components_specification": {
+    "header_nav": {
+      "component": "src/components/layout/Navbar.js",
+      "spec": "Sticky top-0 z-50 bg-[#050b14]/85 backdrop-blur-md border-b border-[#16223b]. Logo with stylized 'X' waveform glyph, desktop links (Features, How it Works, ML Tech, Preview, FAQ, Contact), 'Sign In' ghost button, and 'Explore Demo' / 'Get Started' high-contrast blue primary button. Mobile hamburger menu with smooth Radix transition."
+    },
+    "hero_analytics_illustration": {
+      "component": "src/components/landing/HeroAnalyticsPreview.js",
+      "spec": "Interactive glass card simulating live pattern engine: mini Recharts scatter plot with normal vs anomaly points, animated ping indicators, dynamic anomaly score ticker (e.g., 0.94 Isolation Score), live cluster tags (Cluster 01: High-Frequency Variance), and quick action controls."
+    },
+    "kpi_cards": {
+      "component": "src/components/dashboard/KPICards.js",
+      "spec": "4-card row: Total Records Scanned (e.g. 1,284,920 with +14.2% DoD), Anomalies Flagged (e.g. 342 with 0.026% rate), Clusters Identified (8 optimal k-groups), Mean Confidence Score (99.4%). Each card has a subtle sparkline, icon, metric value in tabular numerals, and delta badge."
+    },
+    "upload_dropzone": {
+      "component": "src/components/dashboard/UploadDataset.js",
+      "spec": "Drag-and-drop zone supporting CSV, JSON, XLSX. Displays real-time progress bar (0 to 100%), simulated file parsing, data quality scorecard (Total Rows, Columns Detected, Null Values %, Column Type Inference, Quality Index e.g. 98.6%), and sample dataset loader ('Load FinTech Transactions', 'Load IoT Telemetry', 'Load Server Logs')."
+    },
+    "data_explorer_table": {
+      "component": "src/components/dashboard/DataExplorer.js",
+      "spec": "Rich data table with global text search, column sorting, status filter dropdown ('All', 'Normal', 'Anomaly Detected', 'Requires Investigation'), density toggle, pagination (10/25/50 per page), and column visibility toggle."
+    },
+    "anomaly_detection_view": {
+      "component": "src/components/dashboard/AnomalyDetection.js",
+      "spec": "Isolation Forest results view. Includes Anomaly Sensitivity slider (0.01 - 0.20 contamination rate), anomaly distribution histogram, scatter plot of anomaly scores vs variance, and an 'Anomaly Explanation Drawer/Modal' breaking down feature contributions (SHAP-style deviation bars) when a row is clicked."
+    },
+    "pattern_discovery_view": {
+      "component": "src/components/dashboard/PatternDiscovery.js",
+      "spec": "K-Means cluster analysis. Interactive 2D scatter plot (PCA dimension 1 vs 2) colored by cluster ID with centroid markers, inertia/elbow score card, cluster profile summary cards (Centroid averages, size, top characteristic features)."
+    },
+    "analytics_view": {
+      "component": "src/components/dashboard/AnalyticsView.js",
+      "spec": "Multi-chart view with Recharts: Time-series Line chart with anomaly pulse overlays, Category breakdown Donut chart, Hourly Frequency Bar chart, and Feature Correlation heatmap/histogram."
+    },
+    "reports_view": {
+      "component": "src/components/dashboard/ReportsView.js",
+      "spec": "Report generation studio. Generate Comprehensive Audit Report with simulated export buttons for PDF, CSV, and Excel. List of previous generated reports with download triggers and timestamps."
+    },
+    "auth_integration": {
+      "component": "src/components/auth/AuthModal.js",
+      "spec": "Clerk authentication handling with graceful fallback to built-in professional dark-navy branded login/signup dialog when Clerk credentials are not provisioned in environment. Includes demo auto-login button for immediate evaluation."
+    }
+  },
+  "image_urls": {
+    "hero_background_abstract": {
+      "category": "Hero Background / Data Mesh Texture",
+      "url": "https://images.unsplash.com/photo-1644088379091-d574269d422f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxkYXRhJTIwc2NpZW5jZSUyMGFic3RyYWN0JTIwbWVzaHxlbnwwfHx8fDE3OTY1NDIxNzJ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Abstract deep blue glowing cyber mesh with nodes and vector links, perfect subtle ambient background for data discovery hero."
+    },
+    "tech_circuit_network": {
+      "category": "ML Capabilities Visual",
+      "url": "https://images.unsplash.com/photo-1644325349124-d1756b79dd42?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwzfHxkYXRhJTIwc2NpZW5jZSUyMGFic3RyYWN0JTIwbWVzaHxlbnwwfHx8fDE3OTY1NDIxNzJ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "High dimensional data manifold visualization showing multidimensional vectors."
+    },
+    "team_collaboration_presentation": {
+      "category": "About / Enterprise Collaboration",
+      "url": "https://images.pexels.com/photos/5466247/pexels-photo-5466247.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Professional analyst presenting statistical variance & discovery findings in an enterprise boardroom."
+    },
+    "data_engineers_analysis": {
+      "category": "Benefits / Audit Defense",
+      "url": "https://images.pexels.com/photos/7693218/pexels-photo-7693218.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Data scientists collaborating over anomaly resolution on modern laptops."
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. Strict color compliance: Anchor the entire UI in deep navy (#050b14, #0a1324, #0f1c35), vibrant primary blue (#2563eb / #38bdf8), and crisp white text. Do not introduce generic purple/lavender or bright teal green (#1B93A4 is forbidden).",
+    "2. Strict Status Terminology: ONLY use 'Normal', 'Anomaly Detected', and 'Requires Investigation'. NEVER use the word 'fraud' anywhere in badges, copy, or mock data.",
+    "3. Charts Implementation: Use Recharts (bar, line, donut, scatter, histogram). Ensure all charts have responsive containers with fixed minimum heights (e.g. h-64 or h-80), custom tooltips styled with bg-[#0a1324] border-[#1e2f52] text-white, and readable axis labels.",
+    "4. Anomaly Explanation Drawer: When clicking on any row in the Anomaly Detection table, open a side sheet/drawer showing the Isolation Score, Decision Tree Depth, and Top 3 Deviant Features with percentage divergence bars.",
+    "5. Dataset Upload Workflow: Provide interactive drag-drop zone with working demo presets ('FinTech Transactions 50k', 'Cloud Infrastructure Metrics', 'E-Commerce Order Logs'). Include progress simulation and instant Data Quality summary.",
+    "6. Reports Export: Provide PDF/CSV/Excel download buttons. Ensure clicking them triggers a realistic file download or Sonner toast notification with success feedback.",
+    "7. Authentication State: Implement smooth transition between Landing Page and Dashboard. Allow clicking 'Explore Demo', 'Get Started', or sidebar routes with immediate state sync, retaining full Clerk sign-in capability if keys exist.",
+    "8. Testing Attributes: Every button, link, tab, filter, modal trigger, and table row MUST have descriptive data-testid attributes (e.g., data-testid='upload-dropzone', data-testid='filter-status-select', data-testid='anomaly-details-drawer')."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "anti_ai_slop": "Avoid generic centered layouts and flat washed-out styling. Use deep layered z-index hierarchy, crisp 1px borders (#1e2f52), rounded-xl cards, and subtle micro-interactions on hover/focus.",
+    "motion": "Keep transitions subtle: transition: transform 0.2s ease, opacity 0.2s ease. Exclude transforms from universal transitions. Never add transition: all.",
+    "typography": "Use Inter/Plus Jakarta Sans for UI and JetBrains Mono for metrics and table rows. Never use Inter for massive display text; adhere strictly to text-6xl maximum limit.",
+    "toasts": "Use sonner for notifications (e.g., dataset uploaded, report generated, filters applied).",
+    "accessibility": "Ensure all text on dark navy surfaces meets WCAG AA 4.5:1 ratio. Maintain visible focus outlines ring-2 ring-blue-500 on all interactive inputs."
+  }
+}
