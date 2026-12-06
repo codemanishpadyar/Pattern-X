@@ -30,19 +30,19 @@ export default function Profile() {
       <PageHeader title="Profile" subtitle="Manage how you appear in PatternX." />
       <form onSubmit={save} className="px-card grid gap-4 p-6" data-testid="profile-form">
         <div className="flex items-center gap-4">
-          {user?.imageUrl && <img src={user.imageUrl} alt="" className="h-14 w-14 rounded-full border border-[#1e2f52]" />}
-          <div><p className="font-semibold text-white" data-testid="profile-email">{me.data.email || user?.primaryEmailAddress?.emailAddress}</p><p className="text-xs text-slate-500">Member since {fmtDate(me.data.created_at)}</p></div>
+          {user?.imageUrl && <img src={user.imageUrl} alt="" className="h-14 w-14 rounded-full border border-[#CDEFE6]" />}
+          <div><p className="font-semibold text-[#203959]" data-testid="profile-email">{me.data.email || user?.primaryEmailAddress?.emailAddress}</p><p className="text-xs text-slate-500">Member since {fmtDate(me.data.created_at)}</p></div>
         </div>
         {[["name", "Full name", 80], ["organization", "Organization", 120], ["job_title", "Job title", 80]].map(([k, l, m]) => (
-          <label key={k} className="grid gap-1.5 text-sm text-slate-300">{l}
-            <Input data-testid={`profile-${k}`} value={form[k]} maxLength={m} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="bg-[#050b14]" />
+          <label key={k} className="grid gap-1.5 text-sm text-slate-700">{l}
+            <Input data-testid={`profile-${k}`} value={form[k]} maxLength={m} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="bg-[#F1FCFA]" />
           </label>
         ))}
-        <Button data-testid="profile-save" type="submit" disabled={busy} className="justify-self-start bg-blue-600 hover:bg-blue-700">{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save profile</Button>
+        <Button data-testid="profile-save" type="submit" disabled={busy} className="justify-self-start bg-[#087D8C] hover:bg-[#066B78]">{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save profile</Button>
       </form>
       <div className="px-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div><h3 className="font-semibold text-white">Email & password</h3><p className="text-sm text-slate-400">Change your password, email address or active sessions in the secure account panel.</p></div>
-        <Button data-testid="profile-manage-account" variant="outline" className="border-[#1e2f52] bg-transparent" onClick={() => clerk.openUserProfile()}><KeyRound className="mr-2 h-4 w-4" />Manage account</Button>
+        <div><h3 className="font-semibold text-[#203959]">Email & password</h3><p className="text-sm text-slate-600">Change your password, email address or active sessions in the secure account panel.</p></div>
+        <Button data-testid="profile-manage-account" variant="outline" className="border-[#CDEFE6] bg-transparent" onClick={() => clerk.openUserProfile()}><KeyRound className="mr-2 h-4 w-4" />Manage account</Button>
       </div>
     </div>
   );

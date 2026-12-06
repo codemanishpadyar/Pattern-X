@@ -4,7 +4,7 @@ import { DashboardPreview, FAQ, Contact, Footer } from "@/components/landing/Ext
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-[#050b14]" data-testid="landing-page">
+    <div className="min-h-screen bg-[#F1FCFA]" data-testid="landing-page">
       <Navbar />
       <main>
         <Hero />

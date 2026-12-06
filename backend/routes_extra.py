@@ -58,7 +58,7 @@ async def compare(dataset_id: str, user: dict = Depends(current_user)):
             clustering.append({**base, "k": s["k"], "silhouette": s["silhouette"], "noise_records": s.get("noise_records"),
                                "mean_assignment_confidence": s.get("mean_assignment_confidence"),
                                "sizes": [{"cluster": p["cluster"], "size": p["size"], "pct": p["pct"]} for p in s["profiles"]]})
-    order = {"iforest": 0, "lof": 1, "ocsvm": 2, "kmeans": 0, "dbscan": 1, "gmm": 2}
+    order = {"iforest": 0, "lof": 1, "ocsvm": 2, "dbscan_anom": 3, "kmeans": 0, "dbscan": 1, "gmm": 2}
     anomaly.sort(key=lambda x: order.get(x["algorithm_key"], 9))
     clustering.sort(key=lambda x: order.get(x["algorithm_key"], 9))
     overlap = [{"a": ml.ALGO_NAMES.get(a, a), "b": ml.ALGO_NAMES.get(b, b), "both": len(set(flagged[a]) & set(flagged[b])),
@@ -133,7 +133,7 @@ async def delete_review(inv_id: str, user: dict = Depends(current_user)):
 # ---------- Weekly schedules ----------
 class ScheduleIn(BaseModel):
     dataset_id: str = Field(..., max_length=64)
-    algorithm: Literal["iforest", "lof", "ocsvm"] = "iforest"
+    algorithm: Literal["iforest", "lof", "ocsvm", "dbscan_anom"] = "iforest"
     contamination: float = Field(0.05, ge=0.005, le=0.25)
     enabled: bool = True
 

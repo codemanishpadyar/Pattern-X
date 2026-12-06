@@ -71,7 +71,7 @@ class ProfileIn(BaseModel):
 
 @router.put("/profile")
 async def update_profile(body: ProfileIn, user: dict = Depends(current_user)):
-    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {k: v.strip() for k, v in body.model_dump().items()}})
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {**{k: v.strip() for k, v in body.model_dump().items()}, "name_confirmed": True}})
     return await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
 
 
@@ -109,8 +109,13 @@ async def overview(user: dict = Depends(current_user)):
     for r in sorted(an + cl, key=lambda x: x["completed_at"], reverse=True)[:3]:
         for text in r["summary"].get("insights", [])[:2]:
             insights.append({"dataset_name": r["dataset_name"], "analysis_type": r["analysis_type"], "text": text, "run_id": r["id"]})
+    total_runs = await db.analysis_runs.count_documents({"user_id": uid, "status": "completed"})
+    has_pre = await db.datasets.count_documents({"user_id": uid, "is_deleted": False, "parent_dataset_id": {"$ne": None}}) > 0
+    has_report = await db.reports.count_documents({"user_id": uid, "is_deleted": {"$ne": True}}) > 0
     return {
         "total_datasets": len(datasets), "total_records_analyzed": int(sum(analysed.values())),
+        "total_analyses": total_runs,
+        "onboarding": {"uploaded": len(datasets) > 0, "preprocessed": has_pre, "trained": bool(an), "reported": has_report},
         "total_anomalies": int(sum(r["summary"]["anomalies"] for r in an)),
         "total_investigate": int(sum(r["summary"]["investigate"] for r in an)),
         "patterns_discovered": int(sum(r["summary"]["k"] for r in cl)),

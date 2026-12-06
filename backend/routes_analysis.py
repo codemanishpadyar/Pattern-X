@@ -20,17 +20,20 @@ _tasks: set = set()
 
 class AnomalyIn(BaseModel):
     dataset_id: str = Field(..., max_length=64)
-    algorithm: Literal["iforest", "lof", "ocsvm"] = "iforest"
+    algorithm: Literal["iforest", "lof", "ocsvm", "dbscan_anom"] = "iforest"
     features: list[str] | None = Field(None, max_length=200)
     contamination: float = Field(0.05, ge=0.005, le=0.25)
     n_estimators: int = Field(200, ge=50, le=500)
     n_neighbors: int = Field(20, ge=5, le=100)
     kernel: Literal["rbf", "linear", "poly", "sigmoid"] = "rbf"
     gamma: Literal["scale", "auto"] = "scale"
+    eps: float | None = Field(None, gt=0, le=50)
+    min_samples: int | None = Field(None, ge=2, le=200)
 
     def algo_params(self):
         return {"iforest": {"n_estimators": self.n_estimators}, "lof": {"n_neighbors": self.n_neighbors},
-                "ocsvm": {"kernel": self.kernel, "gamma": self.gamma}}[self.algorithm]
+                "ocsvm": {"kernel": self.kernel, "gamma": self.gamma},
+                "dbscan_anom": {"eps": self.eps, "min_samples": self.min_samples}}[self.algorithm]
 
 
 class ClusterIn(BaseModel):
@@ -55,11 +58,12 @@ async def get_owned_run(run_id: str, user: dict) -> dict:
 
 
 async def _process(run_id: str, ds: dict):
-    await db.analysis_runs.update_one({"id": run_id}, {"$set": {"status": "running", "progress": 30}})
+    await db.analysis_runs.update_one({"id": run_id}, {"$set": {"status": "running", "progress": 15}})
     run = await db.analysis_runs.find_one({"id": run_id}, {"_id": 0})
     p = run["parameters"]
     try:
         df, types, _ = await load_frame(ds)
+        await db.analysis_runs.update_one({"id": run_id}, {"$set": {"progress": 55}})
         t0 = time.perf_counter()
         algo_p = {k: v for k, v in (p.get("algorithm_params") or {}).items() if v is not None}
         if run["analysis_type"] == "anomaly":
@@ -75,6 +79,7 @@ async def _process(run_id: str, ds: dict):
         for r in records:
             r["analysis_run_id"] = run_id
             r["user_id"] = run["user_id"]
+        await db.analysis_runs.update_one({"id": run_id}, {"$set": {"progress": 95}})
         for i in range(0, len(records), 5000):
             await coll.insert_many(records[i:i + 5000], ordered=False)
         await db.analysis_runs.update_one({"id": run_id}, {"$set": {

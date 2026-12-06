@@ -26,7 +26,7 @@ from routes_datasets import get_owned_dataset  # noqa: E402
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 MIME = {"pdf": "application/pdf", "csv": "text/csv",
         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
-NAVY, BLUE = colors.HexColor("#0a1324"), colors.HexColor("#2563eb")
+NAVY, BLUE = colors.HexColor("#203959"), colors.HexColor("#087D8C")
 
 
 class ReportIn(BaseModel):
@@ -54,7 +54,7 @@ def _table(rows, widths=None):
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                            ("FONTSIZE", (0, 0), (-1, -1), 8), ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cbd5e1")),
                            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                           ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")])]))
+                           ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#EEFBF8")])]))
     return t
 
 
@@ -70,6 +70,15 @@ def build_pdf(ctx):
           _table([["Quality score", "Missing values", "Duplicate rows", "Empty columns"],
                   [f"{q['quality_score']}/100", f"{q['total_missing']:,} ({q['missing_pct']}%)", f"{q['duplicate_rows']:,}", str(len(q['empty_columns']))]])]
     el += [P("• " + i, small) for i in q["issues"][:8]]
+    pp = ds.get("preprocessing")
+    el += [P("Preprocessing", h2)]
+    if pp:
+        el += [P(f"This dataset is a preprocessed copy of '{ds.get('parent_dataset_name', 'the original upload')}'. The original is unchanged.", small)]
+        el += [P("• " + st, small) for st in pp.get("steps", [])]
+    else:
+        el += [P("No saved preprocessing was applied to this dataset.", small)]
+    if a:
+        el += [P("Automatic handling during training: " + a["summary"].get("missing_strategy", ""), small)]
     if a:
         s = a["summary"]
         el += [P(f"Anomaly detection ({a['algorithm']})", h2),
@@ -80,13 +89,28 @@ def build_pdf(ctx):
 
         def hist(ax):
             bins = [b["bin"] for b in s["score_histogram"]]
-            ax.bar(bins, [b["normal"] for b in s["score_histogram"]], color="#38bdf8", label="Normal")
+            ax.bar(bins, [b["normal"] for b in s["score_histogram"]], color="#43BA98", label="Normal")
             ax.bar(bins, [b["investigate"] for b in s["score_histogram"]], bottom=[b["normal"] for b in s["score_histogram"]], color="#fbbf24", label="Requires Investigation")
             ax.bar(bins, [b["anomaly"] for b in s["score_histogram"]], bottom=[b["normal"] + b["investigate"] for b in s["score_histogram"]], color="#f43f5e", label="Anomaly Detected")
             ax.set_title("Anomaly score distribution", fontsize=9)
             ax.tick_params(labelsize=6, axis="x", rotation=60)
             ax.legend(fontsize=6)
         el.append(_chart(hist))
+        fd = s.get("feature_deviation") or []
+        if fd:
+            def dev(ax):
+                names = [f["feature"][:14] for f in fd[:8]]
+                xs = range(len(names))
+                ax.bar([x - 0.2 for x in xs], [f["normal_mean_deviation"] for f in fd[:8]], width=0.4, color="#43BA98", label="Normal")
+                ax.bar([x + 0.2 for x in xs], [f["anomalous_mean_deviation"] for f in fd[:8]], width=0.4, color="#f43f5e", label="Anomalous")
+                ax.set_xticks(list(xs))
+                ax.set_xticklabels(names, fontsize=6, rotation=30)
+                ax.set_title("Normal vs anomalous – average deviation from typical values", fontsize=9)
+                ax.legend(fontsize=6)
+            el.append(_chart(dev))
+        el.append(P("Interpretation: the anomaly score runs from 0 (typical) to 1 (most unusual in this dataset). Records marked "
+                    "'Anomaly Detected' crossed the model threshold; 'Requires Investigation' records are just below it. "
+                    "Each flagged record should be reviewed by a person before any decision is made.", small))
         rows = [["Record", "Score", "Status", "Explanation"]] + [
             [r["record_reference"], f"{r['anomaly_score']:.3f}", r["anomaly_status"], P(r["explanation"][:400], small)] for r in ctx["top"][:25]]
         el += [P("Top flagged records", h2), _table(rows, [2 * cm, 1.5 * cm, 3.2 * cm, 10.3 * cm])]
@@ -94,7 +118,7 @@ def build_pdf(ctx):
         s = c["summary"]
         el += [P(f"Pattern discovery ({c['algorithm']})", h2),
                P(f"{s['k']} clusters over {s['total_records']:,} records · silhouette {s['silhouette']}.")]
-        el.append(_chart(lambda ax: (ax.bar([f"Cluster {p['cluster']}" for p in s["profiles"]], [p["size"] for p in s["profiles"]], color="#6366f1"),
+        el.append(_chart(lambda ax: (ax.bar([f"Cluster {p['cluster']}" for p in s["profiles"]], [p["size"] for p in s["profiles"]], color="#087D8C"),
                                      ax.set_title("Records per cluster", fontsize=9), ax.tick_params(labelsize=7))))
         el.append(_table([["Cluster", "Records", "Share", "Description"]] + [
             [str(p["cluster"]), f"{p['size']:,}", f"{p['pct']}%", P(p["description"], small)] for p in s["profiles"]],

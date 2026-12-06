@@ -24,7 +24,7 @@ export const ScoreHistogram = ({ bins, height = 260 }) => (
       <CartesianGrid vertical={false} />
       <XAxis dataKey="bin" tick={{ fontSize: 10 }} interval={3} />
       <YAxis tick={{ fontSize: 10 }} />
-      <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} />
+      <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} />
       <Legend wrapperStyle={{ fontSize: 11 }} />
       <Bar dataKey="normal" name="Normal" stackId="a" fill={COLORS.normal} />
       <Bar dataKey="investigate" name="Requires Investigation" stackId="a" fill={COLORS.investigate} />
@@ -74,7 +74,7 @@ export const ClusterBars = ({ profiles, height = 260 }) => (
       <CartesianGrid vertical={false} />
       <XAxis dataKey="name" tick={{ fontSize: 11 }} />
       <YAxis tick={{ fontSize: 10 }} />
-      <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} />
+      <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} />
       <Bar dataKey="records" name="Records" radius={[4, 4, 0, 0]}>
         {profiles.map((p, i) => <Cell key={p.cluster} fill={COLORS.series[i % 10]} />)}
       </Bar>

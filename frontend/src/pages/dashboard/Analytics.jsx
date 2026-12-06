@@ -11,11 +11,12 @@ import { ChartCard, ChartTooltip, COLORS, EmptyState, ErrorState, Loading, PageH
 import { StatusDonut } from "@/components/charts";
 import { DatasetPicker, useDatasets } from "./Layout";
 import { NoDatasets } from "./Explorer";
+import InfoTip from "@/components/InfoTip";
 
 const Pick = ({ value, onChange, options, testId, placeholder, allLabel }) => (
   <Select value={value || "all"} onValueChange={(v) => onChange(v === "all" ? "" : v)}>
-    <SelectTrigger data-testid={testId} className="bg-[#050b14]"><SelectValue placeholder={placeholder} /></SelectTrigger>
-    <SelectContent className="bg-[#0a1324]">{allLabel && <SelectItem value="all">{allLabel}</SelectItem>}{options.map(([v, l]) => <SelectItem key={v} value={String(v)}>{l}</SelectItem>)}</SelectContent>
+    <SelectTrigger data-testid={testId} className="bg-[#F1FCFA]"><SelectValue placeholder={placeholder} /></SelectTrigger>
+    <SelectContent className="bg-white">{allLabel && <SelectItem value="all">{allLabel}</SelectItem>}{options.map(([v, l]) => <SelectItem key={v} value={String(v)}>{l}</SelectItem>)}</SelectContent>
   </Select>
 );
 
@@ -30,14 +31,14 @@ function DatePick({ value, onChange, range, disabled, label, testId }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button data-testid={testId} variant="outline" disabled={disabled} className="justify-start border-[#1e2f52] bg-[#050b14] font-normal text-slate-300">
+        <Button data-testid={testId} variant="outline" disabled={disabled} className="justify-start border-[#CDEFE6] bg-[#F1FCFA] font-normal text-slate-700">
           <CalendarDays className="mr-2 h-4 w-4 text-slate-500" />{value || label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto border-[#1e2f52] bg-[#0a1324] p-0" align="start">
+      <PopoverContent className="w-auto border-[#CDEFE6] bg-white p-0" align="start">
         <Calendar mode="single" selected={fromISO(value)} defaultMonth={fromISO(value) || min} fromDate={min} toDate={max}
           onSelect={(d) => { onChange(d ? toISO(d) : ""); setOpen(false); }} />
-        {value && <button className="w-full border-t border-[#1e2f52] py-2 text-xs text-sky-400" onClick={() => { onChange(""); setOpen(false); }}>Clear date</button>}
+        {value && <button className="w-full border-t border-[#CDEFE6] py-2 text-xs text-[#087D8C]" onClick={() => { onChange(""); setOpen(false); }}>Clear date</button>}
       </PopoverContent>
     </Popover>
   );
@@ -70,7 +71,7 @@ function Charts({ id }) {
         <Pick testId="filter-x" value={f.x || d.scatter?.x} onChange={set("x")} placeholder="X axis" options={d.numeric_columns.map((c) => [c, `X: ${c}`])} />
         <Pick testId="filter-y" value={f.y || d.scatter?.y} onChange={set("y")} placeholder="Y axis" options={d.numeric_columns.map((c) => [c, `Y: ${c}`])} />
         <Pick testId="filter-feature" value={f.feature || d.histogram?.feature} onChange={set("feature")} placeholder="Histogram" options={d.numeric_columns.map((c) => [c, `Hist: ${c}`])} />
-        <Button data-testid="filter-reset" variant="outline" className="border-[#1e2f52] bg-transparent" onClick={() => setF(EMPTY)}><RotateCcw className="mr-2 h-4 w-4" />Reset</Button>
+        <Button data-testid="filter-reset" variant="outline" className="border-[#CDEFE6] bg-transparent" onClick={() => setF(EMPTY)}><RotateCcw className="mr-2 h-4 w-4" />Reset</Button>
       </div>
       <p className="text-xs text-slate-500" data-testid="analytics-count">{d.total.toLocaleString()} records match the current filters{d.date_column ? ` · date column: ${d.date_column}` : " · no date column in this dataset"}{!d.anomaly_run && " · run anomaly detection to enable status charts"}{!d.cluster_run && " · run pattern discovery to enable cluster charts"}</p>
       {d.total === 0 ? <EmptyState testId="analytics-empty-filter" title="No records match" text="Try widening the filters or press Reset." /> : (
@@ -104,7 +105,7 @@ function Charts({ id }) {
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={d.histogram?.bins || []} margin={{ left: -10 }}>
                   <CartesianGrid vertical={false} /><XAxis dataKey="bin" tick={{ fontSize: 9 }} interval={2} /><YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} /><Bar dataKey="count" name="Records" fill={COLORS.series[0]} radius={[3, 3, 0, 0]} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} /><Bar dataKey="count" name="Records" fill={COLORS.series[0]} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -114,7 +115,7 @@ function Charts({ id }) {
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={d.category_breakdown?.items || []} margin={{ left: -10 }}>
                   <CartesianGrid vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} /><Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} /><Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="records" name="Records" fill={COLORS.series[0]} />{d.anomaly_run && <Bar dataKey="anomalies" name="Anomalies" fill={COLORS.anomaly} />}
                 </BarChart>
               </ResponsiveContainer>
@@ -123,7 +124,7 @@ function Charts({ id }) {
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={d.cluster_distribution || []} margin={{ left: -10 }}>
                   <CartesianGrid vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} />
                   <Bar dataKey="value" name="Records" radius={[4, 4, 0, 0]}>{(d.cluster_distribution || []).map((c) => <Cell key={c.cluster} fill={COLORS.series[(c.cluster - 1) % 10]} />)}</Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -134,7 +135,7 @@ function Charts({ id }) {
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={d.score_histogram || []} margin={{ left: -10 }}>
                   <CartesianGrid vertical={false} /><XAxis dataKey="bin" tick={{ fontSize: 9 }} interval={3} /><YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} /><Bar dataKey="count" name="Records" fill={COLORS.series[1]} radius={[3, 3, 0, 0]} />
+                  <Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} /><Bar dataKey="count" name="Records" fill={COLORS.series[1]} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </ChartCard>
@@ -144,7 +145,7 @@ function Charts({ id }) {
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={d.feature_comparison?.length ? d.feature_comparison : d.cluster_feature_comparison || []} margin={{ left: -10 }}>
                   <CartesianGrid vertical={false} /><XAxis dataKey="feature" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} />
-                  <ReferenceLine y={0} stroke="#334155" /><Tooltip content={<ChartTooltip />} cursor={{ fill: "#162544" }} /><Legend wrapperStyle={{ fontSize: 11 }} />
+                  <ReferenceLine y={0} stroke="#AAE7D2" /><Tooltip content={<ChartTooltip />} cursor={{ fill: "#EAF9F5" }} /><Legend wrapperStyle={{ fontSize: 11 }} />
                   {d.feature_comparison?.length ? (<><Bar dataKey="normal" name="Normal" fill={COLORS.normal} /><Bar dataKey="anomalous" name="Anomalous" fill={COLORS.anomaly} /></>)
                     : clusterKeys.map((k, i) => <Bar key={k} dataKey={k} fill={COLORS.series[i % 10]} />)}
                 </BarChart>
@@ -157,14 +158,61 @@ function Charts({ id }) {
   );
 }
 
+function heatColor(r) {
+  // -1 navy  ·  0 white  ·  +1 teal  (Aurora Mist diverging scale)
+  const a = Math.min(1, Math.abs(r));
+  const [R, G, B] = r >= 0 ? [8, 125, 140] : [32, 57, 89];
+  return `rgba(${R}, ${G}, ${B}, ${0.08 + a * 0.85})`;
+}
+
+function CorrelationHeatmap({ id }) {
+  const c = useFetch(`/datasets/${id}/correlation`);
+  const [hover, setHover] = useState(null);
+  return (
+    <div className="px-card p-5" data-testid="analytics-correlation">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="font-semibold text-[#203959]">Correlation heatmap <InfoTip term="correlation" /></h3>
+          <p className="text-xs text-slate-500">{c.data?.note || "Pearson correlation between numeric columns"}</p></div>
+        {hover && <p className="rounded-lg bg-[#F3FCFA] px-3 py-1.5 font-mono text-xs text-[#203959]" data-testid="heatmap-hover">{hover.a} × {hover.b}: <b>{hover.r.toFixed(3)}</b></p>}
+      </div>
+      {c.loading ? <Loading /> : c.error ? <ErrorState message={c.error} onRetry={c.reload} /> : !c.data.columns.length ? <p className="py-8 text-center text-sm text-slate-500">{c.data.note}</p> : (
+        <div className="grid gap-6 xl:grid-cols-[1fr_260px]">
+          <div className="overflow-x-auto">
+            <table className="border-separate border-spacing-0.5 text-[10px]" role="grid" aria-label="Correlation matrix">
+              <thead><tr><th />{c.data.columns.map((col) => <th key={col} className="h-24 w-9 align-bottom font-normal text-slate-500"><div className="w-9 origin-bottom-left translate-x-4 -rotate-45 whitespace-nowrap text-left">{col.slice(0, 14)}</div></th>)}</tr></thead>
+              <tbody>{c.data.matrix.map((row, i) => (
+                <tr key={c.data.columns[i]}><th className="whitespace-nowrap pr-2 text-right font-normal text-slate-500">{c.data.columns[i].slice(0, 16)}</th>
+                  {row.map((r, j) => (
+                    <td key={j} onMouseEnter={() => setHover({ a: c.data.columns[i], b: c.data.columns[j], r })} onMouseLeave={() => setHover(null)}
+                      title={`${c.data.columns[i]} × ${c.data.columns[j]}: ${r}`} style={{ background: heatColor(r) }}
+                      className={`h-9 w-9 cursor-default rounded text-center font-mono transition-transform hover:scale-110 ${Math.abs(r) > 0.55 ? "text-white" : "text-[#203959]"}`}>{r.toFixed(1)}</td>
+                  ))}
+                </tr>
+              ))}</tbody>
+            </table>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-slate-500"><span>-1</span><div className="h-2 w-40 rounded-full" style={{ background: "linear-gradient(90deg, rgba(32,57,89,0.93), rgba(255,255,255,1), rgba(8,125,140,0.93))" }} /><span>+1</span></div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Strongest relationships</p>
+            <ul className="space-y-2">{c.data.top_pairs.map((p) => (
+              <li key={`${p.a}-${p.b}`} className="rounded-lg border border-[#E1F4EF] p-2 text-xs"><span className="text-[#203959]">{p.a} ↔ {p.b}</span>
+                <span className={`float-right font-mono ${p.r >= 0 ? "text-[#087D8C]" : "text-[#203959]"}`}>{p.r > 0 ? "+" : ""}{p.r}</span></li>
+            ))}</ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Analytics() {
   const { datasets, selected, loading } = useDatasets();
   if (loading) return <Loading />;
   return (
     <div className="space-y-6 fade-up" data-testid="analytics-page">
-      <PageHeader title="Analytics" subtitle="Interactive charts built from your dataset and its latest completed analyses. Filters update every chart."
-        actions={<><DatasetPicker /><Button asChild variant="outline" className="border-[#1e2f52] bg-transparent"><Link to="/dashboard/anomaly"><BarChart3 className="mr-2 h-4 w-4" />Run analysis</Link></Button></>} />
-      {!datasets.length || !selected ? <NoDatasets /> : <Charts key={selected} id={selected} />}
+      <PageHeader title="Data Visualization & Analytics" subtitle="Interactive charts built from your dataset and its latest completed analyses. Filters update every chart."
+        actions={<><DatasetPicker /><Button asChild variant="outline" className="border-[#CDEFE6] bg-transparent"><Link to="/dashboard/models"><BarChart3 className="mr-2 h-4 w-4" />Run analysis</Link></Button></>} />
+      {!datasets.length || !selected ? <NoDatasets /> : <><Charts key={selected} id={selected} /><CorrelationHeatmap key={`c-${selected}`} id={selected} /></>}
     </div>
   );
 }

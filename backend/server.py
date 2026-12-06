@@ -26,6 +26,8 @@ import routes_dashboard  # noqa: E402
 import routes_datasets  # noqa: E402
 import routes_reports  # noqa: E402
 import routes_extra  # noqa: E402
+import routes_preprocess  # noqa: E402
+import routes_assistant  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
@@ -45,6 +47,9 @@ INDEXES: dict[str, list[IndexModel]] = {
                        IndexModel([("id", ASCENDING)], name="id", unique=True)],
     "schedules": [IndexModel([("user_id", ASCENDING), ("dataset_id", ASCENDING)], name="user_dataset", unique=True)],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], name="run_id", unique=True)],
+    "chat_messages": [IndexModel([("user_id", ASCENDING), ("session_id", ASCENDING), ("created_at", ASCENDING)], name="user_session")],
+    "upload_sessions": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                        IndexModel([("user_id", ASCENDING), ("created_ts", ASCENDING)], name="user_created")],
     "reports": [IndexModel([("id", ASCENDING)], name="id", unique=True),
                 IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
 }
@@ -61,7 +66,7 @@ async def ensure_indexes() -> None:
 
 app = FastAPI(title="PatternX API", docs_url=None, redoc_url=None)
 app.include_router(clerk_router)
-for mod in (routes_datasets, routes_analysis, routes_dashboard, routes_reports, routes_extra):
+for mod in (routes_datasets, routes_preprocess, routes_analysis, routes_dashboard, routes_reports, routes_extra, routes_assistant):
     app.include_router(mod.router)
 
 

@@ -17,18 +17,18 @@ export function DashboardPreview() {
   const { data, error, loading, reload } = useDemo();
   return (
     <Section id="preview" eyebrow="Sample dashboard preview" title="A live look at real results on a labelled sample dataset."
-      text="These charts are computed by PatternX on the bundled sample dataset – the same engine that runs on your own uploads." className="bg-[#0a1324]/40">
+      text="These charts are computed by PatternX on the bundled sample dataset – the same engine that runs on your own uploads." className="bg-white/40">
       <div className="px-card p-4 sm:p-6" data-testid="dashboard-preview">
         {loading && <Loading label="Running the sample analysis…" />}
         {error && <ErrorState message={error} onRetry={reload} />}
         {data && (
           <>
-            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span className="rounded-full border border-sky-500/40 bg-sky-950/50 px-2.5 py-0.5 text-sky-300">SAMPLE DATA</span>
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span className="rounded-full border border-[#087D8C]/40 bg-[#DBFAF6] px-2.5 py-0.5 text-[#087D8C]">SAMPLE DATA</span>
               {data.dataset.name} · {data.anomaly.anomalies} anomalies · {data.clustering.k} clusters
             </div>
             <Tabs defaultValue="scores">
-              <TabsList className="bg-[#0f1c35]">
+              <TabsList className="bg-[#F3FCFA]">
                 <TabsTrigger data-testid="preview-tab-scores" value="scores">Anomaly scores</TabsTrigger>
                 <TabsTrigger data-testid="preview-tab-scatter" value="scatter">Cluster map</TabsTrigger>
                 <TabsTrigger data-testid="preview-tab-clusters" value="clusters">Cluster sizes</TabsTrigger>
@@ -37,7 +37,7 @@ export function DashboardPreview() {
               <TabsContent value="scatter"><ClusterScatter points={data.scatter} colorBy="status" height={300} /></TabsContent>
               <TabsContent value="clusters"><ClusterBars profiles={data.clustering.profiles} height={300} /></TabsContent>
             </Tabs>
-            <div className="mt-4 text-right"><Link to="/demo" data-testid="preview-open-demo" className="text-sm text-sky-400 hover:text-sky-300">Open the full demo →</Link></div>
+            <div className="mt-4 text-right"><Link to="/demo" data-testid="preview-open-demo" className="text-sm text-[#087D8C] hover:text-[#066B78]">Open the full demo →</Link></div>
           </>
         )}
       </div>
@@ -59,9 +59,9 @@ export function FAQ() {
     <Section id="faq" eyebrow="Frequently asked questions" title="Answers before you upload.">
       <Accordion type="single" collapsible className="max-w-3xl">
         {FAQS.map(([q, a], i) => (
-          <AccordionItem key={q} value={`f${i}`} className="border-[#1e2f52]">
-            <AccordionTrigger data-testid={`faq-item-${i}`} className="text-left text-base text-white hover:no-underline">{q}</AccordionTrigger>
-            <AccordionContent className="text-sm text-slate-400">{a}</AccordionContent>
+          <AccordionItem key={q} value={`f${i}`} className="border-[#CDEFE6]">
+            <AccordionTrigger data-testid={`faq-item-${i}`} className="text-left text-base text-[#203959] hover:no-underline">{q}</AccordionTrigger>
+            <AccordionContent className="text-sm text-slate-600">{a}</AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
@@ -89,25 +89,25 @@ export function Contact() {
     }
   };
   return (
-    <Section id="contact" eyebrow="Contact" title="Questions about your data? Talk to us." className="bg-[#0a1324]/40">
+    <Section id="contact" eyebrow="Contact" title="Questions about your data? Talk to us." className="bg-white/40">
       <div className="grid gap-10 lg:grid-cols-[1fr_1.3fr]">
-        <div className="space-y-4 text-slate-400">
+        <div className="space-y-4 text-slate-600">
           <p>Tell us about your use case, dataset size or deployment needs and we'll get back to you.</p>
-          <p className="flex items-center gap-2 text-slate-300"><Mail className="h-4 w-4 text-sky-400" /> Messages are stored securely and reviewed by our team.</p>
+          <p className="flex items-center gap-2 text-slate-700"><Mail className="h-4 w-4 text-[#087D8C]" /> Messages are stored securely and reviewed by our team.</p>
         </div>
         <form onSubmit={submit} className="px-card grid gap-4 p-6" data-testid="contact-form" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-1.5 text-sm text-slate-300">Name
-              <Input data-testid="contact-name" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-[#050b14]" />
+            <label className="grid gap-1.5 text-sm text-slate-700">Name
+              <Input data-testid="contact-name" value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-[#F1FCFA]" />
             </label>
-            <label className="grid gap-1.5 text-sm text-slate-300">Email
-              <Input data-testid="contact-email" type="email" value={form.email} maxLength={120} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-[#050b14]" />
+            <label className="grid gap-1.5 text-sm text-slate-700">Email
+              <Input data-testid="contact-email" type="email" value={form.email} maxLength={120} onChange={(e) => setForm({ ...form, email: e.target.value })} className="bg-[#F1FCFA]" />
             </label>
           </div>
-          <label className="grid gap-1.5 text-sm text-slate-300">Message
-            <Textarea data-testid="contact-message" rows={5} value={form.message} maxLength={2000} onChange={(e) => setForm({ ...form, message: e.target.value })} className="bg-[#050b14]" />
+          <label className="grid gap-1.5 text-sm text-slate-700">Message
+            <Textarea data-testid="contact-message" rows={5} value={form.message} maxLength={2000} onChange={(e) => setForm({ ...form, message: e.target.value })} className="bg-[#F1FCFA]" />
           </label>
-          <Button data-testid="contact-submit" type="submit" disabled={busy} className="justify-self-start rounded-full bg-blue-600 hover:bg-blue-700">
+          <Button data-testid="contact-submit" type="submit" disabled={busy} className="justify-self-start rounded-full bg-[#087D8C] hover:bg-[#066B78]">
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Send message
           </Button>
         </form>
@@ -122,7 +122,7 @@ export function Footer() {
     ["Company", [["About", "about"], ["Benefits", "benefits"], ["FAQ", "faq"], ["Contact", "contact"]]],
   ];
   return (
-    <footer className="border-t border-[#16223b] bg-[#050b14]">
+    <footer className="border-t border-[#E1F4EF] bg-[#F1FCFA]">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4 lg:px-8">
         <div className="md:col-span-2">
           <Logo />
@@ -130,17 +130,17 @@ export function Footer() {
         </div>
         {cols.map(([h, links]) => (
           <div key={h}>
-            <h4 className="text-sm font-semibold text-white">{h}</h4>
+            <h4 className="text-sm font-semibold text-[#203959]">{h}</h4>
             <ul className="mt-4 space-y-2 text-sm">
-              {links.map(([l, id]) => <li key={id}><button data-testid={`footer-link-${id}`} onClick={() => scrollTo(id)} className="text-slate-400 hover:text-white">{l}</button></li>)}
+              {links.map(([l, id]) => <li key={id}><button data-testid={`footer-link-${id}`} onClick={() => scrollTo(id)} className="text-slate-600 hover:text-[#087D8C]">{l}</button></li>)}
             </ul>
           </div>
         ))}
       </div>
-      <div className="border-t border-[#16223b] py-5 text-center text-xs text-slate-600">
+      <div className="border-t border-[#E1F4EF] py-5 text-center text-xs text-slate-400">
         © {new Date().getFullYear()} PatternX ·{" "}
-        <Link to="/demo" className="hover:text-slate-400" data-testid="footer-demo">Demo</Link> ·{" "}
-        <Link to="/sign-in" className="hover:text-slate-400" data-testid="footer-sign-in">Sign in</Link>
+        <Link to="/demo" className="hover:text-slate-700" data-testid="footer-demo">Demo</Link> ·{" "}
+        <Link to="/sign-in" className="hover:text-slate-700" data-testid="footer-sign-in">Sign in</Link>
       </div>
     </footer>
   );

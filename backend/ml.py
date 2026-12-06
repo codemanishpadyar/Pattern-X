@@ -20,7 +20,8 @@ from core import clean_value
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
-MAX_ROWS = 300_000
+import os
+MAX_ROWS = int(os.environ.get("MAX_DATASET_ROWS", "2000000"))
 LABEL_NAMES = {"class", "label", "target", "isfraud", "is_fraud", "isflaggedfraud", "fraud", "outcome", "y"}
 MISSING_STRATEGY = ("Missing numeric values are replaced with the column median; missing categories are "
                     "treated as their own 'Missing' group. Infinite values are treated as missing.")
@@ -327,7 +328,7 @@ def _fmt(v):
     return f"{v:,.0f}" if a >= 1000 else f"{v:,.2f}" if a >= 1 else f"{v:.4f}"
 
 
-ALGO_NAMES = {"iforest": "Isolation Forest", "lof": "Local Outlier Factor", "ocsvm": "One-Class SVM",
+ALGO_NAMES = {"iforest": "Isolation Forest", "lof": "Local Outlier Factor", "ocsvm": "One-Class SVM", "dbscan_anom": "DBSCAN",
               "kmeans": "K-Means", "dbscan": "DBSCAN", "gmm": "Gaussian Mixture"}
 OCSVM_TRAIN_CAP = 10000
 DBSCAN_CAP = 20000
@@ -348,10 +349,41 @@ def _score_anomaly(X, algorithm, contamination, p, seed=42):
         m = LocalOutlierFactor(n_neighbors=min(int(p.get("n_neighbors", 20)), len(Xs) - 1), contamination=contamination, n_jobs=-1)
         pred = m.fit_predict(Xs)
         return pred, -m.negative_outlier_factor_
+    if algorithm == "dbscan_anom":
+        return _dbscan_anomaly(Xs, p, seed)
     idx = np.random.RandomState(seed).choice(len(Xs), min(len(Xs), OCSVM_TRAIN_CAP), replace=False)
     m = OneClassSVM(nu=contamination, kernel=p.get("kernel", "rbf"), gamma=p.get("gamma", "scale")).fit(Xs[idx])
     raw = -m.decision_function(Xs)
     return np.where(raw > 0, -1, 1), raw
+
+
+def _dbscan_anomaly(Xs, p, seed=42):
+    """DBSCAN as an anomaly detector: records that belong to no dense group (noise) are anomalous.
+    Fitted on up to DBSCAN_CAP rows; remaining rows are anomalous when no core point lies within eps.
+    The continuous score is the distance to the min_samples-th nearest fitted neighbour."""
+    n = len(Xs)
+    min_samples = int(p.get("min_samples") or max(5, min(20, int(np.log(max(n, 2)) * 2))))
+    min_samples = max(2, min(min_samples, n - 1))
+    idx = np.random.RandomState(seed).choice(n, min(n, DBSCAN_CAP), replace=False) if n > DBSCAN_CAP else np.arange(n)
+    fit = Xs[idx]
+    nn = NearestNeighbors(n_neighbors=min(min_samples, len(fit) - 1) + 1).fit(fit)
+    kd = nn.kneighbors(fit)[0][:, -1]
+    eps = float(p.get("eps") or np.quantile(kd, 0.95)) or 1e-6
+    model = DBSCAN(eps=eps, min_samples=min_samples, n_jobs=-1).fit(fit)
+    raw = nn.kneighbors(Xs)[0][:, -1]
+    pred = np.ones(n, dtype=int)
+    if n > len(fit):
+        core = fit[model.core_sample_indices_] if len(model.core_sample_indices_) else fit[:0]
+        if len(core):
+            d = NearestNeighbors(n_neighbors=1).fit(core).kneighbors(Xs)[0][:, 0]
+            pred[d > eps] = -1
+        else:
+            pred[:] = -1
+        pred[idx] = np.where(model.labels_ == -1, -1, 1)
+    else:
+        pred = np.where(model.labels_ == -1, -1, 1)
+    p["_eps_used"], p["_min_samples_used"] = round(eps, 4), min_samples
+    return pred, raw
 
 
 def _stability_pairs(n, seed=7):
@@ -384,9 +416,14 @@ def suitability(df_len, n_features, algorithm, p):
         notes.append(f"One-Class SVM scales poorly; it was trained on a random {OCSVM_TRAIN_CAP:,}-row sample and then scored every record.")
     if algorithm == "lof" and n_features > 30:
         notes.append("LOF relies on distances, which become less informative with many features; consider selecting fewer.")
+    if algorithm == "dbscan_anom":
+        notes.append("DBSCAN marks records that do not belong to any dense group as anomalies, so the anomaly "
+                     "percentage comes from the data rather than the sensitivity setting.")
+        if df_len > DBSCAN_CAP:
+            notes.append(f"DBSCAN was fitted on a random {DBSCAN_CAP:,}-row sample; every record was then scored against it.")
     if algorithm in ("dbscan",) and df_len > DBSCAN_CAP:
         notes.append(f"DBSCAN memory grows quickly; a random {DBSCAN_CAP:,}-row sample was clustered.")
-    if algorithm in ("lof", "ocsvm", "dbscan", "gmm", "kmeans"):
+    if algorithm in ("lof", "ocsvm", "dbscan", "dbscan_anom", "gmm", "kmeans"):
         notes.append("Features were standardised (zero mean, unit variance) because this algorithm is distance or density based.")
     if df_len < 50:
         notes.append("Very small dataset – results may be unreliable.")
@@ -426,6 +463,10 @@ def run_anomaly(df, types, features=None, contamination=0.05, algorithm="iforest
     raw_c = np.clip(raw, lo, hi)
     score = (raw_c - lo) / (hi - lo) if hi > lo else np.zeros_like(raw)
     anomalous = pred == -1
+    if algorithm == "dbscan_anom":
+        if anomalous.mean() > 0.5:
+            raise DataError("DBSCAN treated most records as noise. Increase 'eps' (neighbourhood size) or lower 'min_samples'.")
+        contamination = float(min(max(anomalous.mean(), 0.005), 0.25))
     border = np.quantile(raw, max(0.0, 1 - 2 * contamination))
     investigate = (~anomalous) & (raw >= border)
     status = np.where(anomalous, "Anomaly Detected", np.where(investigate, "Requires Investigation", "Normal"))
@@ -502,6 +543,7 @@ def run_anomaly(df, types, features=None, contamination=0.05, algorithm="iforest
         "missing_strategy": MISSING_STRATEGY, "contamination": contamination,
         "threshold_score": round(float((raw_c[anomalous].min() - lo) / (hi - lo)) if n_anom and hi > lo else 1.0, 4),
         "algorithm": algorithm, "algorithm_name": ALGO_NAMES[algorithm], "suitability_notes": notes,
+        "algorithm_params_used": {k.lstrip("_").replace("_used", ""): v for k, v in p.items() if k.startswith("_")},
         "stability": anomaly_stability(X.values, algorithm, contamination, p),
         "score_histogram": hist, "feature_deviation": feat_dev, "label_evaluation": label_eval, "sampling_note": note,
         "overall_means": {f: clean_value(xn[f].mean()) for f in num[:15]},
@@ -676,3 +718,21 @@ def run_clustering(df, types, features=None, k=None, algorithm="kmeans", params=
         ins.append(note)
     summary["insights"] = ins
     return summary, records
+
+
+def correlation(df, types, max_cols=15):
+    num = [c for c, t in types.items() if t == "numeric" and df[c].nunique(dropna=True) > 1]
+    if len(num) < 2:
+        return {"columns": [], "matrix": [], "note": "At least two numeric columns with varying values are needed for a correlation heatmap."}
+    if len(num) > max_cols:
+        num = sorted(num, key=lambda c: -float(df[c].std() / (abs(df[c].mean()) + 1e-9)))[:max_cols]
+    work = df[num].sample(min(len(df), 50000), random_state=1) if len(df) > 50000 else df[num]
+    corr = work.astype(float).corr().fillna(0)
+    pairs = []
+    for i, a in enumerate(num):
+        for b in num[i + 1:]:
+            pairs.append({"a": a, "b": b, "r": round(float(corr.loc[a, b]), 3)})
+    pairs.sort(key=lambda x: -abs(x["r"]))
+    return {"columns": num, "matrix": [[round(float(corr.loc[a, b]), 3) for b in num] for a in num],
+            "top_pairs": pairs[:8], "note": None if len(num) == len([c for c, t in types.items() if t == "numeric"]) else
+            f"Showing the {len(num)} most variable numeric columns."}
