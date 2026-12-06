@@ -58,7 +58,7 @@ function Results({ run, setRun }) {
   const sc = useFetch(`/analysis/${run.id}/scatter`);
   const comp = s.features.slice(0, 8).map((f) => {
     const row = { feature: f };
-    s.profiles.forEach((p) => { row[`Cluster ${p.cluster}`] = p.means[f]; });
+    s.profiles.forEach((p) => { row[`Cluster ${p.cluster}`] = p.z_means?.[f] ?? 0; });
     return row;
   });
   return (
@@ -87,7 +87,7 @@ function Results({ run, setRun }) {
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
-        <ChartCard testId="cluster-feature-chart" title="Feature comparison" subtitle="Average value per cluster" data={comp}>
+        <ChartCard testId="cluster-feature-chart" title="Feature comparison" subtitle="Cluster mean vs overall mean, in standard deviations" data={comp}>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={comp} margin={{ left: -5 }}>
               <CartesianGrid vertical={false} /><XAxis dataKey="feature" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} />

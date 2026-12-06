@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import jwt
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, Request
@@ -134,9 +135,20 @@ def client_ip(request: Request) -> str:
     return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "unknown")
 
 
+def _caller_key(request: Request) -> str:
+    # Signed-in calls are limited per account (unverified sub is fine: a forged one fails auth right after).
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        try:
+            return "u:" + jwt.decode(auth[7:], options={"verify_signature": False}).get("sub", "")
+        except jwt.PyJWTError:
+            pass
+    return "ip:" + client_ip(request)
+
+
 def rate_limit(bucket: str, limit: int, window: int = 60):
     async def dep(request: Request):
-        key = f"{bucket}:{client_ip(request)}"
+        key = f"{bucket}:{_caller_key(request)}"
         q = _hits[key]
         t = time.monotonic()
         while q and t - q[0] > window:

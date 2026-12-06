@@ -4,6 +4,7 @@ import { Download, FileText, Loader2, Trash2, FileSpreadsheet, FileDown } from "
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApi, useFetch, errMsg, fmtBytes, fmtDate, downloadBlob } from "@/lib/api";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/common";
 import { DatasetPicker, useDatasets } from "./Layout";
 import { NoDatasets } from "./Explorer";
@@ -20,6 +21,7 @@ export default function Reports() {
   const [cRun, setCRun] = useState("latest");
   const [busy, setBusy] = useState(false);
   const [dl, setDl] = useState(null);
+  const [toDelete, setToDelete] = useState(null);
 
   if (loading) return <Loading />;
   const anomalyRuns = (runs.data || []).filter((r) => r.analysis_type === "anomaly");
@@ -46,7 +48,8 @@ export default function Reports() {
     catch (e) { toast.error(errMsg(e)); }
     finally { setDl(null); }
   };
-  const remove = async (r) => {
+  const remove = async () => {
+    const r = toDelete; setToDelete(null);
     try { await api.delete(`/reports/${r.id}`); toast.success("Report removed."); list.reload(); }
     catch (e) { toast.error(errMsg(e)); }
   };
@@ -97,13 +100,25 @@ export default function Reports() {
                   <Button size="sm" variant="outline" className="border-[#1e2f52] bg-transparent" onClick={() => download(r)} disabled={dl === r.id} data-testid={`report-download-${r.id}`}>
                     {dl === r.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}Download
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-rose-300 hover:bg-rose-950/40" onClick={() => remove(r)} data-testid={`report-delete-${r.id}`} aria-label="Delete report"><Trash2 className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" className="text-rose-300 hover:bg-rose-950/40" onClick={() => setToDelete(r)} data-testid={`report-delete-${r.id}`} aria-label="Delete report"><Trash2 className="h-4 w-4" /></Button>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent className="border-[#1e2f52] bg-[#0a1324]" data-testid="delete-report-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this report?</AlertDialogTitle>
+            <AlertDialogDescription>"{toDelete?.report_name}" will be removed from your reports list.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="delete-report-cancel">Cancel</AlertDialogCancel>
+            <AlertDialogAction data-testid="delete-report-confirm" className="bg-rose-600 hover:bg-rose-700" onClick={remove}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

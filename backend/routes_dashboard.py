@@ -19,7 +19,8 @@ async def latest_runs(user_id: str, kind: str, dataset_id: str | None = None):
     if dataset_id:
         q["dataset_id"] = dataset_id
     live = {d["id"] for d in await db.datasets.find({"user_id": user_id, "is_deleted": False}, {"id": 1}).to_list(1000)}
-    runs = await db.analysis_runs.find(q, {"_id": 0}).sort("completed_at", -1).to_list(500)
+    runs = await db.analysis_runs.find(q, {"_id": 0, "summary.elbow": 0, "summary.feature_deviation": 0, "summary.overall_means": 0,
+                                           "summary.label_evaluation": 0}).sort("completed_at", -1).to_list(500)
     out = {}
     for r in runs:
         if r["dataset_id"] in live and r["dataset_id"] not in out:
@@ -244,7 +245,7 @@ async def analytics(dataset_id: str, status: str | None = Query(None, pattern="^
             view = view[view[date_col] < pd.Timestamp(date_to) + pd.Timedelta(days=1)]
     except (ValueError, TypeError):
         raise HTTPException(status_code=422, detail="Dates must use the YYYY-MM-DD format.")
-    feats = [c["name"] for c in ml.candidate_features(df, types) if c["type"] == "numeric" and c["eligible"]]
+    feats = [c["name"] for c in ml.candidate_features(df, types) if c["type"] == "numeric" and c["default"]]
     for f in (x, y, feature):
         if f and f not in feats:
             raise HTTPException(status_code=422, detail=f"'{f}' is not a numeric column in this dataset.")

@@ -411,6 +411,7 @@ def run_isolation_forest(df, types, features=None, contamination=0.05):
         "missing_strategy": MISSING_STRATEGY, "contamination": contamination,
         "threshold_score": round(float((raw[anomalous].min() - lo) / (hi - lo)) if n_anom and hi > lo else 1.0, 4),
         "score_histogram": hist, "feature_deviation": feat_dev, "label_evaluation": label_eval, "sampling_note": note,
+        "overall_means": {f: clean_value(xn[f].mean()) for f in num[:15]},
     }
     summary["insights"] = anomaly_insights(summary, records)
     return summary, records
@@ -487,6 +488,7 @@ def run_kmeans(df, types, features=None, k=None):
             desc += " Most common: " + ", ".join(f"{a} = {b}" for a, b in cat_mode.items()) + "."
         profiles.append({"cluster": c, "size": int(m.sum()), "pct": round(float(m.mean() * 100), 2), "description": desc,
                          "traits": traits, "means": {f: clean_value(means[f]) for f in num[:15]},
+                         "z_means": {f: round(float(z[f]), 3) for f in num[:15]},
                          "category_modes": cat_mode})
     records = [{"record_index": int(ridx), "record_reference": f"Row {int(ridx) + 1}", "cluster_label": int(labels[i]),
                 "pc1": round(float(pcs[i, 0]), 4), "pc2": round(float(pcs[i, 1]), 4)} for i, ridx in enumerate(work.index)]

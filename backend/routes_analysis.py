@@ -48,6 +48,8 @@ async def _process(run_id: str, ds: dict):
             summary, records = await run_in_threadpool(ml.run_kmeans, df, types, p.get("features"), p.get("n_clusters"))
             coll = db.cluster_results
         await db.analysis_runs.update_one({"id": run_id}, {"$set": {"progress": 80}})
+        if not await db.datasets.find_one({"id": ds["id"], "is_deleted": False}, {"_id": 1}):
+            return
         for r in records:
             r["analysis_run_id"] = run_id
             r["user_id"] = run["user_id"]

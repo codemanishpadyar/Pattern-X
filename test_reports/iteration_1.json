@@ -1,0 +1,51 @@
+{
+  "summary": "First full run (backend + frontend). Backend: 24/24 pytest pass (/app/backend/tests/test_patternx_api.py): 401 on all protected routes with no token or a bad token; user B gets 404 on user A's dataset/preview/stats/analytics/delete/run/results/export/records/ai-insights/report download/report delete; uploads (CSV, XLSX, .txt/.exe -> 415, 52MB -> 413, empty/header-only/binary .csv -> 422 with clear messages, '../../etc/TEST_passwd.csv' stored with a safe name); explorer search/sort/numeric '>1000' and text filters, bad filter -> 422; anomaly run completes, duplicate run -> 409, planted outlier ranked first, export CSV, compare; edge cases (missing values/duplicates/constant column complete, text-only and <10 rows fail with clear messages); clustering auto and fixed k, scatter, cluster filter, k=11 -> 422; overview KPIs match the data; analytics date/status filters plus 422 on bad date or bad column; PDF/XLSX/CSV reports (checked file magic bytes), list, download, delete; generating a report with no analysis -> 409; profile and settings persist; dataset delete removes its runs and reports; contact form 422/201; demo; AI insights (consent=false -> 400, consent=true -> 6 GPT-5.4 bullets in about 5s). Frontend (Playwright, logged in with tickets): landing nav scroll, Learn More, FAQ, contact validation and submit, footer links, Get Started -> /sign-up, Explore Demo -> /demo with the SAMPLE banner and charts, mobile menu at 390px; signed-out /dashboard -> /sign-in; ticket sign-in -> dashboard; Logout -> landing; Overview KPIs (3 / 17,000 / 850 / 12) match the API; user B empty state; Upload (.txt error, CSV upload with metadata, quality and preview, sample import, delete dialog); Explorer (search, sort, filter, page size, pagination, all 4 tabs); Anomaly (feature picker, slider, run with progress, KPIs, charts, insights, label check, status filter, sort, search, pagination, details drawer, compare 3 rows, export download, AI consent dialog then AI bullets); Patterns (k=5 run, all charts, 5 profile cards, cluster filter, export); Analytics (status/cluster/date/x/feature filters, Reset, chart details dialog); Reports (PDF/XLSX/CSV auto-download, re-download, delete); Profile and Settings persist after reload, and the new default contamination is used on the Anomaly page; mobile dashboard sidebar. One functional bug: the Typical column in the anomaly Compare dialog is always empty. The rest are minor or design issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/analysis/{run_id}/records (anomaly runs)", "issue": "'typical' is always null because ml.run_isolation_forest's summary has no 'overall_means'. Only run_kmeans sets it (ml.py line ~496). As a result the Compare dialog shows '—' in the Typical column for every feature."},
+      {"endpoint": "core.rate_limit / client_ip", "issue": "Rate limits are keyed on the first X-Forwarded-For value, which the client controls. Anyone can get around the upload/analysis/contact/AI limits by changing that header. Use the right-most entry added by the trusted proxy, or key on the user id for authenticated routes."},
+      {"endpoint": "DELETE /api/datasets/{id}", "issue": "This is a soft delete. The uploaded file and report files stay in object storage. Also, if an analysis is still running when the dataset is deleted, its background task can still insert anomaly/cluster results afterwards, leaving orphaned records."},
+      {"endpoint": "GET /api/analytics", "issue": "ID-like numeric columns (Invoice, Customer ID in Online Retail) are offered as eligible numeric X/Y/histogram features."},
+      {"endpoint": "routes_dashboard.latest_runs", "issue": "Loads up to 500 complete run documents, including large summaries, on every overview/charts/analytics/report call. Project only the fields needed or use an aggregation."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Anomaly Compare dialog", "issue": "The Typical column shows '—' for every feature (backend 'typical' is null for anomaly runs).", "selector": "[data-testid='compare-dialog']", "priority": "MEDIUM"},
+      {"component": "Data Explorer column filter", "issue": "After a filter value the server rejects (e.g. '>abc'), the column-filter Select shows blank instead of the chosen column. Its options seem to come from the failed preview response.", "selector": "[data-testid='explorer-filter-column']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Analytics filters", "issues": ["Date from/to use the browser's native <input type='date'> instead of the shadcn Calendar/Popover date picker."]},
+      {"screen": "Pattern Discovery - Feature comparison chart", "issues": ["Plots raw per-cluster means, so large-scale features (Time ~150,000) flatten all the others. Use standardized values (z-scores), as the profile cards already do."]},
+      {"screen": "Landing top nav", "issues": ["The brief lists About and Benefits sections. Both sections exist and are linked in the footer, but not in the header nav (header has Features, How it works, ML, Preview, FAQ, Contact)."]},
+      {"screen": "Reports list", "issues": ["Deleting a report has no confirmation step, unlike dataset delete.", "Report file names contain runs of underscores ('PatternX_Sample___Card_Transactions__5_000_rows_...'). Collapse repeated underscores."]},
+      {"screen": "Upload quality summary", "issues": ["'No data quality issues detected.' is shown with an amber warning triangle. Use a success icon."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_patternx_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Add 'overall_means' (mean per numeric feature) to the run_isolation_forest summary, or return per-feature means from /analysis/{id}/records for anomaly runs, so the Compare dialog's Typical column is filled in",
+    "Keep the Explorer column-filter options/label when a preview request fails (take the column list from dataset metadata instead of the preview response)",
+    "Replace the native date inputs on the Analytics page with the shadcn Calendar date picker",
+    "Use standardized (z-score) values in the Pattern Discovery feature comparison chart",
+    "Make rate limiting resistant to spoofed X-Forwarded-For (use the trusted proxy's hop, or the user id for authenticated routes)",
+    "Optional: add About/Benefits to the header nav, a confirm step for report delete, cleaner report file names, delete storage objects on dataset delete and cancel/ignore results of a running analysis whose dataset was deleted, exclude ID-like columns from analytics axes"
+  ],
+  "critical_code_review_comments": [
+    "ml.py run_isolation_forest summary has no overall_means, but routes_analysis.compare_records returns summary.overall_means for both run types",
+    "core.client_ip trusts the first X-Forwarded-For hop, so rate limits can be bypassed",
+    "latest_runs fetches full run docs (summaries with histograms/elbow/profiles) up to 500 per call; called several times per request",
+    "_process can insert results for a dataset that was deleted mid-run (no check that the dataset still exists before insert_many)",
+    "Soft-deleted datasets/reports keep their files in object storage indefinitely"
+  ],
+  "updated_files": ["/app/backend/tests/test_patternx_api.py"],
+  "success_rate": {"backend": "100% (24/24)", "frontend": "~94% (1 functional bug + 1 minor UI glitch across ~35 flows)"},
+  "test_credentials": "Used /app/memory/test_credentials.md: user A analyst+clerk_test@example.com, user B reviewer+clerk_test@example.com, tokens and tickets from /app/scripts/clerk_token.py",
+  "seed_data_creation": "None left behind. TEST_ datasets were created and deleted by id. User B's imported sample and TEST_ uploads were deleted, and B's profile/settings were restored to defaults. On user A, the new UI runs remain: an anomaly run with contamination 0.06 and a clustering run with k=5 on Card Transactions. These are now the 'latest' runs for that dataset (Card overview KPIs changed: 300 anomalies, 5 clusters). The 3 extra UI reports were deleted, so A still has 3 reports. A few TEST_ contact messages were stored in contact_messages.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the regression tests serially: `cd /app/backend && python -m pytest tests/test_patternx_api.py -n 0`. They take about 30s and handle 429s with sleeps. In Playwright, sign in with a ticket: write `python3 /app/scripts/clerk_token.py <email> ticket` to a /tmp file and read it inside the script; tickets are single-use. The dataset picker uses testid 'dataset-picker' with options 'dataset-option-<id>'. The k option label is 'N clusters'. ChartCard detail buttons are '<testId>-details'. Pager buttons are '<pager-testid>-next/-prev'.",
+  "rca of the issue": "Compare Typical column empty: Anomaly.jsx renders c.data.typical[k] from GET /analysis/{id}/records, which returns run.summary.overall_means. Only ml.run_kmeans adds overall_means (ml.py ~L496); run_isolation_forest never does, so typical is None. Reproduce: open the Anomaly page, select 2+ rows, click Compare, and the Typical column is all '—'. Fix: compute xs.mean() for the used numeric features in run_isolation_forest and store it as summary['overall_means']."
+}

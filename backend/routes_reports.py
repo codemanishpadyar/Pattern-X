@@ -1,4 +1,5 @@
 import io
+import re
 import uuid
 from datetime import datetime
 
@@ -187,7 +188,7 @@ async def generate(body: ReportIn, user: dict = Depends(current_user)):
     except Exception:
         logger.exception("Report storage failed")
         raise HTTPException(status_code=503, detail="File storage is temporarily unavailable. Please try again shortly.")
-    stem = "".join(ch if ch.isalnum() else "_" for ch in ds["dataset_name"])[:40].strip("_")
+    stem = re.sub(r"_+", "_", "".join(ch if ch.isalnum() else "_" for ch in ds["dataset_name"]))[:40].strip("_")
     doc = {"id": rid, "user_id": user["user_id"], "dataset_id": ds["id"], "dataset_name": ds["dataset_name"],
            "analysis_run_id": a["id"] if a else None, "cluster_run_id": c["id"] if c else None,
            "report_name": f"PatternX_{stem}_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.{body.format}",

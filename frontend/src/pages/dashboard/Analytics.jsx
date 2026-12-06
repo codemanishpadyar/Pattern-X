@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, RotateCcw } from "lucide-react";
+import { BarChart3, RotateCcw, CalendarDays } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend, ScatterChart, Scatter, ZAxis, Cell, ReferenceLine } from "recharts";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useFetch } from "@/lib/api";
 import { ChartCard, ChartTooltip, COLORS, EmptyState, ErrorState, Loading, PageHeader, STATUS_COLOR } from "@/components/common";
@@ -19,6 +20,28 @@ const Pick = ({ value, onChange, options, testId, placeholder, allLabel }) => (
 );
 
 const EMPTY = { status: "", cluster: "", date_from: "", date_to: "", x: "", y: "", feature: "" };
+
+const toISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fromISO = (s) => (s ? new Date(`${s.slice(0, 10)}T00:00:00`) : undefined);
+
+function DatePick({ value, onChange, range, disabled, label, testId }) {
+  const [open, setOpen] = useState(false);
+  const min = fromISO(range?.[0]), max = fromISO(range?.[1]);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button data-testid={testId} variant="outline" disabled={disabled} className="justify-start border-[#1e2f52] bg-[#050b14] font-normal text-slate-300">
+          <CalendarDays className="mr-2 h-4 w-4 text-slate-500" />{value || label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto border-[#1e2f52] bg-[#0a1324] p-0" align="start">
+        <Calendar mode="single" selected={fromISO(value)} defaultMonth={fromISO(value) || min} fromDate={min} toDate={max}
+          onSelect={(d) => { onChange(d ? toISO(d) : ""); setOpen(false); }} />
+        {value && <button className="w-full border-t border-[#1e2f52] py-2 text-xs text-sky-400" onClick={() => { onChange(""); setOpen(false); }}>Clear date</button>}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function Charts({ id }) {
   const [f, setF] = useState(EMPTY);
@@ -42,8 +65,8 @@ function Charts({ id }) {
           options={d.anomaly_run ? ["Normal", "Requires Investigation", "Anomaly Detected"].map((s) => [s, s]) : []} />
         <Pick testId="filter-cluster" value={f.cluster} onChange={set("cluster")} allLabel="All clusters" placeholder="Cluster"
           options={d.cluster_run ? Array.from({ length: d.cluster_run.k }, (_, i) => [i + 1, `Cluster ${i + 1}`]) : []} />
-        <Input data-testid="filter-date-from" type="date" disabled={!d.date_column} value={f.date_from} min={d.date_range?.[0]?.slice(0, 10)} max={d.date_range?.[1]?.slice(0, 10)} onChange={(e) => set("date_from")(e.target.value)} className="bg-[#050b14]" aria-label="From date" />
-        <Input data-testid="filter-date-to" type="date" disabled={!d.date_column} value={f.date_to} min={d.date_range?.[0]?.slice(0, 10)} max={d.date_range?.[1]?.slice(0, 10)} onChange={(e) => set("date_to")(e.target.value)} className="bg-[#050b14]" aria-label="To date" />
+        <DatePick testId="filter-date-from" label="From date" disabled={!d.date_column} value={f.date_from} range={d.date_range} onChange={set("date_from")} />
+        <DatePick testId="filter-date-to" label="To date" disabled={!d.date_column} value={f.date_to} range={d.date_range} onChange={set("date_to")} />
         <Pick testId="filter-x" value={f.x || d.scatter?.x} onChange={set("x")} placeholder="X axis" options={d.numeric_columns.map((c) => [c, `X: ${c}`])} />
         <Pick testId="filter-y" value={f.y || d.scatter?.y} onChange={set("y")} placeholder="Y axis" options={d.numeric_columns.map((c) => [c, `Y: ${c}`])} />
         <Pick testId="filter-feature" value={f.feature || d.histogram?.feature} onChange={set("feature")} placeholder="Histogram" options={d.numeric_columns.map((c) => [c, `Hist: ${c}`])} />

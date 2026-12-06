@@ -23,7 +23,7 @@ export const QualityPanel = ({ q, testId = "quality-panel" }) => (
       ))}
     </div>
     <ul className="mt-4 space-y-1.5 text-sm text-slate-300">
-      {q.issues.map((i) => <li key={i} className="flex gap-2"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />{i}</li>)}
+      {q.issues.map((i) => <li key={i} className="flex gap-2">{i.startsWith("No data quality") ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />}{i}</li>)}
     </ul>
   </div>
 );

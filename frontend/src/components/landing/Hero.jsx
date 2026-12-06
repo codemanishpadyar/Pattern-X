@@ -6,7 +6,7 @@ import { ResponsiveContainer, ScatterChart, Scatter, XAxis, YAxis, ZAxis, AreaCh
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/common";
 
-const NAV = [["Features", "features"], ["How it works", "how"], ["ML", "ml"], ["Preview", "preview"], ["FAQ", "faq"], ["Contact", "contact"]];
+const NAV = [["About", "about"], ["Features", "features"], ["How it works", "how"], ["ML", "ml"], ["Benefits", "benefits"], ["Preview", "preview"], ["FAQ", "faq"], ["Contact", "contact"]];
 
 export const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 

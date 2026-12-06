@@ -27,7 +27,8 @@ function DataTable({ id }) {
   if (q.sort) params.set("sort", q.sort);
   if (q.fcol && q.fval) { params.set("filter_col", q.fcol); params.set("filter_val", q.fval); }
   const p = useFetch(`/datasets/${id}/preview?${params}`);
-  const cols = p.data?.columns || [];
+  const [cols, setCols] = useState([]);
+  useEffect(() => { if (p.data?.columns) setCols(p.data.columns); }, [p.data]);
   const fType = cols.find((c) => c.name === q.fcol)?.type;
   const toggleSort = (c) => setQ((s) => ({ ...s, sort: c, order: s.sort === c && s.order === "asc" ? "desc" : "asc", page: 1 }));
   return (
